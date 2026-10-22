@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Teemo, Dodge!</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="view"></canvas>
+
+      <div id="hud" class="hidden">
+        <div class="hud-left">
+          <div id="mode-label">You</div>
+          <div class="hp"><div id="hp-fill"></div><span id="hp-text">100</span></div>
+        </div>
+        <div class="hud-right">
+          <div><span class="muted">Time</span> <b id="time">0.0</b> s</div>
+          <div><span class="muted">Clicks/min</span> <b id="cpm">0</b></div>
+        </div>
+      </div>
+
+      <div id="menu" class="panel">
+        <h1>Teemo, Dodge!</h1>
+        <p class="muted">Dodge Ezreal Q, Xerath W and Morgana W. Survive as long as you can.</p>
+        <div class="buttons">
+          <button id="play-btn">Play</button>
+          <button id="ai-btn" class="secondary">Watch the AI</button>
+        </div>
+        <p id="ai-status" class="muted small"></p>
+        <div class="help small">
+          <b>Controls:</b> right-click (or left-click) the ground to move there. Hold the button to keep moving
+          toward the cursor. Press <b>S</b> to stop. The AI plays by the same rules: at most 10 clicks per second
+          and a ~0.2 s reaction delay.
+        </div>
+        <div class="legend small">
+          <span><i class="sw q"></i>Ezreal Q · 25 dmg</span>
+          <span><i class="sw xw"></i>Xerath W · 15 dmg</span>
+          <span><i class="sw mw"></i>Morgana W · 8/s</span>
+        </div>
+        <h2>Leaderboard</h2>
+        <table id="scores"></table>
+        <p id="account-line" class="muted small"></p>
+      </div>
+
+      <div id="over" class="panel hidden">
+        <h1 id="over-title">Game over</h1>
+        <p class="big"><b id="over-time">0.0</b> s survived</p>
+        <p id="over-detail" class="muted"></p>
+        <div id="save-box" class="hidden">
+          <p id="save-msg" class="small">Want your time on the leaderboard? Log in or create an account.</p>
+          <form id="auth-form">
+            <input id="username" placeholder="Username" autocomplete="username" maxlength="16" />
+            <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" />
+            <div class="buttons">
+              <button type="submit" id="login-btn">Log in &amp; save</button>
+              <button type="button" id="signup-btn" class="secondary">Create account &amp; save</button>
+            </div>
+          </form>
+          <p id="auth-error" class="error small"></p>
+        </div>
+        <div class="buttons">
+          <button id="again-btn">Play again</button>
+          <button id="menu-btn" class="secondary">Menu</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

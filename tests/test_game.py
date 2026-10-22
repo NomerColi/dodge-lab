@@ -1,0 +1,84 @@
+import math
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import numpy as np
+from dodge.game import Game, Config, Q, XW, MW, Skill
+from dodge.env import DodgeEnv, OBS_DIM
+
+
+def test_q_hits_standing_champion():
+    g = Game(1)
+    g.next_cast = 1e9
+    ch = g.champ
+    g.skills.append(Skill(Q, ch.x - 600, ch.y, 1.0, 0.0))
+    dmg = sum(g.step() for _ in range(15))
+    assert dmg == g.cfg.q_damage
+
+
+def test_fast_q_does_not_tunnel():
+    # Q moves 100 units per tick; it must still hit a champion it passes through
+    g = Game(1)
+    g.next_cast = 1e9
+    ch = g.champ
+    for offset in range(0, 100, 7):
+        g.skills = [Skill(Q, ch.x - 500 - offset, ch.y, 1.0, 0.0)]
+        hit = sum(g.step() for _ in range(8))
+        assert hit == g.cfg.q_damage, offset
+        ch.hp = 100
+
+
+def test_q_misses_when_far_sideways():
+    g = Game(1)
+    g.next_cast = 1e9
+    ch = g.champ
+    g.skills.append(Skill(Q, ch.x - 600, ch.y + 200, 1.0, 0.0))
+    assert sum(g.step() for _ in range(20)) == 0
+
+
+def test_xerath_lands_after_delay():
+    g = Game(1)
+    g.next_cast = 1e9
+    ch = g.champ
+    g.skills.append(Skill(XW, ch.x, ch.y, radius=160, timer=1.0))
+    dmgs = [g.step() for _ in range(25)]
+    assert sum(dmgs) == g.cfg.xw_damage
+    assert dmgs.index(g.cfg.xw_damage) == 19     # 1.0 s / 0.05 s = 20th tick
+
+
+def test_morgana_damage_over_time():
+    g = Game(1)
+    g.next_cast = 1e9
+    ch = g.champ
+    g.skills.append(Skill(MW, ch.x, ch.y, radius=275, timer=5.0))
+    total = sum(g.step() for _ in range(40))      # 2 seconds inside
+    assert math.isclose(total, 2 * g.cfg.mw_dps, rel_tol=1e-6)
+
+
+def test_click_gap_and_walls():
+    g = Game(1)
+    g.next_cast = 1e9
+    assert g.click(1, 0, 1.0, noisy=False)
+    assert not g.click(0, 1, 1.0, noisy=False)    # too soon
+    for _ in range(200):
+        g.step()
+        g.click(1, 0, 1.0, noisy=False)
+    assert g.champ.x == g.cfg.width - g.cfg.champ_radius
+
+
+def test_same_seed_same_game():
+    a, b = Game(42), Game(42)
+    for _ in range(400):
+        a.step(); b.step()
+    assert [(s.kind, s.x, s.y) for s in a.skills] == [(s.kind, s.x, s.y) for s in b.skills]
+
+
+def test_env_runs():
+    env = DodgeEnv()
+    obs, _ = env.reset(seed=0)
+    assert obs.shape == (OBS_DIM,)
+    for _ in range(300):
+        obs, r, term, trunc, info = env.step(env.action_space.sample())
+        assert np.all(np.isfinite(obs))
+        if term or trunc:
+            break

@@ -1,0 +1,138 @@
+"""Gymnasium environment around the dodge game.
+
+One env step = one tick (50 ms). The action is 4 numbers in [-1, 1]:
+    (dx, dy, duration, abort)
+- When the champion is standing still, a direction longer than 0.2 starts a
+  new click (move in that direction for `duration`).
+- While walking, the click keeps going unless abort > 0, in which case a new
+  click is made from (dx, dy, duration) (a short direction means "stop").
+- Clicks must be at least 100 ms apart and each one costs a little reward,
+  so the agent only re-clicks when it is worth it, like a human.
+
+Human-like perception: the agent sees the world 200-250 ms late (reaction
+delay). It always knows its own current click, like a player who knows where
+they just clicked.
+"""
+import math
+from collections import deque
+
+import gymnasium as gym
+import numpy as np
+
+from .game import Game, Config, Q, XW, MW
+
+MAX_SKILLS = 16          # projectile slots in the observation
+SELF_DIM = 9
+SKILL_DIM = 13
+OBS_DIM = SELF_DIM + MAX_SKILLS * SKILL_DIM
+
+
+def duration_from_action(a, cfg):
+    return cfg.min_duration + (a + 1.0) / 2.0 * (cfg.max_duration - cfg.min_duration)
+
+
+def encode_observation(snap, champ, can_click, cfg):
+    """Turn a (possibly delayed) snapshot into a flat vector.
+    Layout: [self features (9)] + [16 skill slots x 13 features]."""
+    obs = np.zeros(OBS_DIM, dtype=np.float32)
+    cx, cy = snap["x"], snap["y"]
+    obs[0] = cx / cfg.width * 2 - 1
+    obs[1] = cy / cfg.height * 2 - 1
+    obs[2] = snap["hp"] / cfg.max_hp
+    obs[3] = 1.0 if champ.move_left > 0 else 0.0
+    obs[4] = champ.move_dx if champ.move_left > 0 else 0.0
+    obs[5] = champ.move_dy if champ.move_left > 0 else 0.0
+    obs[6] = champ.move_left / cfg.max_duration
+    obs[7] = min(champ.since_click, 0.5) / 0.5
+    obs[8] = 1.0 if can_click else 0.0
+
+    # nearest skills first
+    def edge_dist(s):
+        kind, x, y, dx, dy, radius, timer = s
+        d = math.hypot(x - cx, y - cy)
+        return d - radius if kind != Q else d
+
+    skills = sorted(snap["skills"], key=edge_dist)[:MAX_SKILLS]
+    for i, s in enumerate(skills):
+        kind, x, y, dx, dy, radius, timer = s
+        o = SELF_DIM + i * SKILL_DIM
+        rx, ry = x - cx, y - cy
+        obs[o] = 1.0                               # slot is used
+        obs[o + 1 + kind] = 1.0                    # one-hot type (3)
+        obs[o + 4] = rx / 1000.0                   # relative position
+        obs[o + 5] = ry / 1000.0
+        obs[o + 6] = dx                            # facing direction (Q)
+        obs[o + 7] = dy
+        obs[o + 8] = radius / 300.0
+        obs[o + 9] = timer / cfg.mw_duration if kind == MW else timer   # windup / time to land / time left
+        obs[o + 10] = (edge_dist(s) - cfg.champ_radius) / 1000.0   # gap to the hitbox
+        if kind == Q:
+            # where the Q's line passes relative to the champion, which a player
+            # judges by eye: distance ahead along its path, and sideways miss distance
+            obs[o + 11] = (-rx * dx - ry * dy) / 1000.0
+            obs[o + 12] = (rx * dy - ry * dx) / 1000.0
+    return obs
+
+
+class DodgeEnv(gym.Env):
+    metadata = {"render_modes": []}
+
+    def __init__(self, config=None, reaction_delay=(4, 5), click_cost=0.02,
+                 survive_reward=0.01, damage_scale=0.1, use_abort=True, noisy_clicks=True):
+        super().__init__()
+        self.cfg = config or Config()
+        self.reaction_delay = reaction_delay      # in ticks: 4-5 ticks = 200-250 ms
+        self.click_cost = click_cost
+        self.survive_reward = survive_reward
+        self.damage_scale = damage_scale
+        self.use_abort = use_abort                # False = re-decide every tick (ablation)
+        self.noisy_clicks = noisy_clicks
+        self.observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32)
+        self.action_space = gym.spaces.Box(-1.0, 1.0, (4,), np.float32)
+        self.game = None
+
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
+        game_seed = int(self.np_random.integers(0, 2**31 - 1))
+        self.game = Game(game_seed, self.cfg)
+        self.history = deque(maxlen=max(self.reaction_delay) + 1)
+        self.history.append(self.game.snapshot())
+        return self._obs(), {}
+
+    def _obs(self):
+        # pick a snapshot 200-250 ms old (the reaction delay)
+        lo, hi = self.reaction_delay
+        delay = int(self.np_random.integers(lo, hi + 1)) if hi > 0 else 0
+        idx = max(len(self.history) - 1 - delay, 0)
+        snap = self.history[idx]
+        return encode_observation(snap, self.game.champ, self.game.can_click(), self.cfg)
+
+    def apply_action(self, action):
+        """Turn the 4 network outputs into a click (or nothing). Returns True if clicked."""
+        g, cfg = self.game, self.cfg
+        dx, dy, dur, abort = [float(a) for a in action]
+        dur = duration_from_action(max(min(dur, 1.0), -1.0), cfg)
+        wants = math.hypot(dx, dy) >= 0.2
+        if g.champ.move_left <= 0:
+            if wants:
+                return g.click(dx, dy, dur, self.noisy_clicks)
+            return False
+        if abort > 0 or not self.use_abort:
+            if not self.use_abort and not wants:
+                return False
+            return g.click(dx if wants else 0.0, dy if wants else 0.0, dur, self.noisy_clicks)
+        return False
+
+    def step(self, action):
+        g = self.game
+        clicked = self.apply_action(action)
+        damage = g.step()
+        self.history.append(g.snapshot())
+        reward = self.survive_reward - self.damage_scale * damage - (self.click_cost if clicked else 0.0)
+        terminated = g.champ.hp <= 0
+        truncated = (not terminated) and g.done
+        info = {"damage": damage, "clicked": clicked}
+        if g.done:
+            info["survival_time"] = g.time
+            info["clicks"] = g.clicks
+        return self._obs(), reward, terminated, truncated, info

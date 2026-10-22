@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+*.log
+runs/*
+!runs/ppo_qfeat/
+web/tools/parity_trace.json
+.DS_Store

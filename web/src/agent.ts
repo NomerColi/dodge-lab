@@ -1,0 +1,84 @@
+// Observation encoding and action handling: a port of dodge/env.py.
+import { Config, Game, Q, MW, type Snapshot } from "./game";
+
+export const MAX_SKILLS = 16;
+export const SELF_DIM = 9;
+export const SKILL_DIM = 13;
+export const OBS_DIM = SELF_DIM + MAX_SKILLS * SKILL_DIM;
+
+export function durationFromAction(a: number, cfg = Config): number {
+  return cfg.minDuration + ((a + 1) / 2) * (cfg.maxDuration - cfg.minDuration);
+}
+
+export function encodeObservation(snap: Snapshot, game: Game): Float32Array {
+  const cfg = game.cfg, ch = game.champ;
+  const obs = new Float32Array(OBS_DIM);
+  const cx = snap.x, cy = snap.y;
+  const moving = ch.moveLeft > 0;
+  obs[0] = (cx / cfg.width) * 2 - 1;
+  obs[1] = (cy / cfg.height) * 2 - 1;
+  obs[2] = snap.hp / cfg.maxHp;
+  obs[3] = moving ? 1 : 0;
+  obs[4] = moving ? ch.moveDx : 0;
+  obs[5] = moving ? ch.moveDy : 0;
+  obs[6] = ch.moveLeft / cfg.maxDuration;
+  obs[7] = Math.min(ch.sinceClick, 0.5) / 0.5;
+  obs[8] = game.canClick() ? 1 : 0;
+
+  const edgeDist = (s: Snapshot["skills"][number]) => {
+    const [kind, x, y, , , radius] = s;
+    const d = Math.hypot(x - cx, y - cy);
+    return kind !== Q ? d - radius : d;
+  };
+  const skills = [...snap.skills]
+    .map((s) => ({ s, d: edgeDist(s) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, MAX_SKILLS);
+  skills.forEach(({ s, d }, i) => {
+    const [kind, x, y, dx, dy, radius, timer] = s;
+    const o = SELF_DIM + i * SKILL_DIM;
+    obs[o] = 1;
+    obs[o + 1 + kind] = 1;
+    obs[o + 4] = (x - cx) / 1000;
+    obs[o + 5] = (y - cy) / 1000;
+    obs[o + 6] = dx;
+    obs[o + 7] = dy;
+    obs[o + 8] = radius / 300;
+    obs[o + 9] = kind === MW ? timer / cfg.mwDuration : timer;
+    obs[o + 10] = (d - cfg.champRadius) / 1000;
+    if (kind === Q) {
+      // where the Q's line passes: distance ahead along its path, sideways miss distance
+      obs[o + 11] = (-(x - cx) * dx - (y - cy) * dy) / 1000;
+      obs[o + 12] = ((x - cx) * dy - (y - cy) * dx) / 1000;
+    }
+  });
+  return obs;
+}
+
+// Keeps recent snapshots so the AI sees the world 200-250 ms late, like a human.
+export class DelayedView {
+  history: Snapshot[] = [];
+  constructor(public minDelay = 4, public maxDelay = 5) {}
+  push(s: Snapshot) {
+    this.history.push(s);
+    if (this.history.length > this.maxDelay + 1) this.history.shift();
+  }
+  get(): Snapshot {
+    const delay = this.minDelay + Math.floor(Math.random() * (this.maxDelay - this.minDelay + 1));
+    return this.history[Math.max(this.history.length - 1 - delay, 0)];
+  }
+}
+
+// Same rules as DodgeEnv.apply_action: turn 4 network outputs into a click (or nothing).
+export function applyAction(game: Game, action: ArrayLike<number>, noisy = true): boolean {
+  const [dx, dy, durRaw, abort] = Array.from(action);
+  const dur = durationFromAction(Math.max(Math.min(durRaw, 1), -1), game.cfg);
+  const wants = Math.hypot(dx, dy) >= 0.2;
+  if (game.champ.moveLeft <= 0) {
+    return wants ? game.click(dx, dy, dur, noisy) : false;
+  }
+  if (abort > 0) {
+    return game.click(wants ? dx : 0, wants ? dy : 0, dur, noisy);
+  }
+  return false;
+}

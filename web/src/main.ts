@@ -1,0 +1,441 @@
+// Web game: renders the 2D simulator as a 3D top-down scene (like League's
+// camera), lets a person play, and runs the trained AI in the browser.
+import * as THREE from "three";
+import * as ort from "onnxruntime-web/wasm";
+import { Config, Game, Q, XW, MW, type Skill } from "./game";
+import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
+
+const W = Config.width, H = Config.height;
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// ---------- three.js scene ----------
+const canvas = $<HTMLCanvasElement>("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+const camera = new THREE.PerspectiveCamera(40, 1, 10, 10000);
+
+scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x1a1f14, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(-600, 1500, 800);
+scene.add(sun);
+
+// game (x, y) -> world (x, 0, z). The map is centered on the origin.
+const toWorld = (x: number, y: number, h = 0) => new THREE.Vector3(x - W / 2, h, y - H / 2);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(W, H),
+  new THREE.MeshStandardMaterial({ color: 0x2f4a2c, roughness: 1 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+const grid = new THREE.GridHelper(W, 18, 0x3e5c39, 0x3e5c39);
+grid.scale.z = H / W;
+(grid.material as THREE.Material).opacity = 0.25;
+(grid.material as THREE.Material).transparent = true;
+grid.position.y = 0.5;
+scene.add(grid);
+const border = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(W, 1, H)),
+  new THREE.LineBasicMaterial({ color: 0x7a8c6a }),
+);
+border.position.y = 1;
+scene.add(border);
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  // tilted camera like League's; move it back until the whole map fits on screen
+  const tilt = THREE.MathUtils.degToRad(56);
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => new THREE.Vector3(a * W / 2, 0, b * H / 2));
+  let dist = H * 1.5;
+  for (let i = 0; i < 8; i++) {
+    camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const extent = Math.max(...corners.map((c) => {
+      const p = c.clone().project(camera);
+      return Math.max(Math.abs(p.x), Math.abs(p.y));
+    }));
+    dist *= extent / 0.94;
+  }
+}
+window.addEventListener("resize", resize);
+resize();
+
+// champion: body + head + hitbox ring on the ground
+const champ = new THREE.Group();
+const body = new THREE.Mesh(new THREE.CylinderGeometry(34, 42, 110, 20),
+  new THREE.MeshStandardMaterial({ color: 0x3fb6ff, roughness: 0.5 }));
+body.position.y = 55;
+const head = new THREE.Mesh(new THREE.SphereGeometry(30, 20, 14),
+  new THREE.MeshStandardMaterial({ color: 0xd8f1ff, roughness: 0.4 }));
+head.position.y = 135;
+const hitbox = new THREE.Mesh(new THREE.RingGeometry(Config.champRadius - 5, Config.champRadius, 40),
+  new THREE.MeshBasicMaterial({ color: 0x3fb6ff, transparent: true, opacity: 0.8 }));
+hitbox.rotation.x = -Math.PI / 2;
+hitbox.position.y = 2;
+champ.add(body, head, hitbox);
+scene.add(champ);
+
+// move-target marker
+const marker = new THREE.Mesh(new THREE.RingGeometry(14, 22, 24),
+  new THREE.MeshBasicMaterial({ color: 0x7dff9b, transparent: true, opacity: 0.9 }));
+marker.rotation.x = -Math.PI / 2;
+marker.visible = false;
+scene.add(marker);
+
+// one mesh group per skill, reused by id
+const skillMeshes = new Map<number, THREE.Object3D>();
+
+function makeSkillMesh(s: Skill): THREE.Object3D {
+  const g = new THREE.Group();
+  if (s.kind === Q) {
+    // ground hitbox (the real rectangle) + a glowing bolt
+    const hb = new THREE.Mesh(new THREE.PlaneGeometry(Config.qLength, Config.qWidth),
+      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.25 }));
+    hb.rotation.x = -Math.PI / 2;
+    hb.position.y = 2;
+    const bolt = new THREE.Mesh(new THREE.BoxGeometry(Config.qLength, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff1a8 }));
+    bolt.position.y = 60;
+    const windup = new THREE.Mesh(new THREE.SphereGeometry(40, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.85 }));
+    windup.position.y = 60;
+    windup.name = "windup";
+    hb.name = "hb";
+    bolt.name = "bolt";
+    g.add(hb, bolt, windup);
+    g.rotation.y = -Math.atan2(s.dy, s.dx);
+  } else if (s.kind === XW) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(s.radius - 6, s.radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0x6aa8ff, transparent: true, opacity: 0.9 }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(s.radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0x6aa8ff, transparent: true, opacity: 0.15 }));
+    fill.name = "fill";
+    ring.rotation.x = fill.rotation.x = -Math.PI / 2;
+    ring.position.y = fill.position.y = 3;
+    g.add(ring, fill);
+  } else {
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(s.radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0xb06cff, transparent: true, opacity: 0.35 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(s.radius - 5, s.radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0xd3a6ff, transparent: true, opacity: 0.8 }));
+    disk.rotation.x = ring.rotation.x = -Math.PI / 2;
+    disk.position.y = ring.position.y = 2.5;
+    disk.name = "disk";
+    g.add(disk, ring);
+  }
+  scene.add(g);
+  return g;
+}
+
+// ---------- game state ----------
+type Mode = "human" | "ai";
+let mode: Mode = "human";
+let game: Game | null = null;
+let view = new DelayedView();
+let running = false;
+let accumulator = 0;
+let lastFrame = performance.now();
+let prevChamp = { x: W / 2, y: H / 2 };
+let busy = false;
+
+// ---------- AI (ONNX in the browser) ----------
+// in dev the files come straight from node_modules; the build serves copies from /ort
+ort.env.wasm.wasmPaths = import.meta.env.DEV ? "/node_modules/onnxruntime-web/dist/" : import.meta.env.BASE_URL + "ort/";
+ort.env.wasm.numThreads = 1;
+let session: ort.InferenceSession | null = null;
+const aiBtn = $<HTMLButtonElement>("ai-btn");
+const aiStatus = $("ai-status");
+aiBtn.disabled = true;
+aiStatus.textContent = "Loading the AI model...";
+ort.InferenceSession.create("policy.onnx")
+  .then((s) => { session = s; aiBtn.disabled = false; aiStatus.textContent = ""; })
+  .catch((e) => { aiStatus.textContent = "Couldn't load policy.onnx (" + e.message + ")"; });
+
+async function aiAction(g: Game): Promise<Float32Array> {
+  const obs = encodeObservation(view.get(), g);
+  const out = await session!.run({ obs: new ort.Tensor("float32", obs, [1, OBS_DIM]) });
+  return out.action.data as Float32Array;
+}
+
+// ---------- human input ----------
+const raycaster = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let holding = false;
+let cursor: { x: number; y: number } | null = null;
+
+function screenToGame(ev: MouseEvent) {
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1,
+    -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const p = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(groundPlane, p)) return null;
+  return { x: p.x + W / 2, y: p.z + H / 2 };
+}
+
+function humanClick(target: { x: number; y: number }) {
+  if (!game || mode !== "human") return;
+  const ch = game.champ;
+  const dx = target.x - ch.x, dy = target.y - ch.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 5) return;
+  // a click = direction + duration (distance / speed), same as the AI's action
+  if (game.click(dx / dist, dy / dist, dist / Config.moveSpeed, false)) {
+    marker.position.copy(toWorld(target.x, target.y, 2));
+    marker.visible = true;
+  }
+}
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("mousedown", (e) => {
+  const p = screenToGame(e);
+  if (!p) return;
+  holding = true;
+  cursor = p;
+  humanClick(p);
+});
+window.addEventListener("mouseup", () => { holding = false; });
+canvas.addEventListener("mousemove", (e) => { cursor = screenToGame(e); });
+window.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "s" && game && mode === "human" && game.click(0, 0, 0, false)) marker.visible = false;
+});
+
+// ---------- loop ----------
+function start(m: Mode) {
+  mode = m;
+  for (const mesh of skillMeshes.values()) scene.remove(mesh);
+  skillMeshes.clear();
+  game = new Game((Math.random() * 2 ** 31) >>> 0);
+  view = new DelayedView();
+  view.push(game.snapshot());
+  prevChamp = { x: game.champ.x, y: game.champ.y };
+  marker.visible = false;
+  accumulator = 0;
+  lastFrame = performance.now();
+  running = true;
+  $("menu").classList.add("hidden");
+  $("over").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+  $("mode-label").textContent = m === "ai" ? "AI playing" : "You";
+}
+
+async function tick() {
+  const g = game!;
+  if (mode === "ai" && session) {
+    applyAction(g, await aiAction(g));
+  } else if (holding && cursor && g.canClick() && g.champ.sinceClick >= 0.1) {
+    humanClick(cursor);
+  }
+  prevChamp = { x: g.champ.x, y: g.champ.y };
+  g.step();
+  view.push(g.snapshot());
+  if (g.champ.moveLeft <= 0) marker.visible = false;
+  if (g.done) finish();
+}
+
+function finish() {
+  running = false;
+  const g = game!;
+  const t = g.time;
+  saveScore(mode, t);
+  $("over-title").textContent = mode === "ai" ? "The AI went down" : "Game over";
+  $("over-time").textContent = t.toFixed(1);
+  $("over-detail").textContent =
+    `${(g.clicks / Math.max(t, 1e-6) * 60).toFixed(0)} clicks per minute · best ${mode === "ai" ? "AI" : "player"} time ${bestOf(mode).toFixed(1)} s`;
+  $("over").classList.remove("hidden");
+  renderScores();
+}
+
+async function frame(now: number) {
+  requestAnimationFrame(frame);
+  if (running && !busy) {
+    accumulator += Math.min((now - lastFrame) / 1000, 0.25);
+    busy = true;
+    while (running && accumulator >= Config.dt) {
+      await tick();
+      accumulator -= Config.dt;
+    }
+    busy = false;
+  }
+  lastFrame = now;
+  draw(running ? Math.min(accumulator / Config.dt, 1) : 1);
+}
+
+function draw(alpha: number) {
+  if (game) {
+    const ch = game.champ;
+    const x = prevChamp.x + (ch.x - prevChamp.x) * alpha;
+    const y = prevChamp.y + (ch.y - prevChamp.y) * alpha;
+    champ.position.copy(toWorld(x, y));
+    if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
+
+    const alive = new Set<number>();
+    for (const s of game.skills) {
+      alive.add(s.id);
+      let m = skillMeshes.get(s.id);
+      if (!m) { m = makeSkillMesh(s); skillMeshes.set(s.id, m); }
+      if (s.kind === Q) {
+        const flying = s.timer <= 1e-9;
+        const ahead = flying ? Config.qSpeed * Config.dt * alpha : 0;
+        m.position.copy(toWorld(s.x + s.dx * ahead, s.y + s.dy * ahead));
+        m.getObjectByName("windup")!.visible = !flying;
+        m.getObjectByName("bolt")!.visible = flying;
+        m.getObjectByName("hb")!.visible = flying;
+      } else {
+        m.position.copy(toWorld(s.x, s.y));
+        if (s.kind === XW) {
+          const k = 1 - s.timer / Config.xwDelay;
+          const fill = m.getObjectByName("fill") as THREE.Mesh;
+          fill.scale.setScalar(Math.max(k, 0.02));
+          (fill.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.35 * k;
+        } else {
+          const disk = m.getObjectByName("disk") as THREE.Mesh;
+          (disk.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.2 * Math.min(s.timer / Config.mwDuration * 2, 1);
+        }
+      }
+    }
+    for (const [id, m] of skillMeshes) {
+      if (!alive.has(id)) { scene.remove(m); skillMeshes.delete(id); }
+    }
+
+    const hp = Math.max(ch.hp, 0);
+    $("hp-fill").style.width = `${(hp / Config.maxHp) * 100}%`;
+    $("hp-text").textContent = hp.toFixed(0);
+    $("time").textContent = game.time.toFixed(1);
+    $("cpm").textContent = (game.clicks / Math.max(game.time, 1) * 60).toFixed(0);
+  }
+  renderer.render(scene, camera);
+}
+
+// ---------- leaderboard and accounts (Netlify function at /api) ----------
+type Score = { mode: Mode; time: number; date: string };
+type Board = { players: { username: string; best: number; games: number; average: number }[];
+  ai: { best: number; games: number; average: number } };
+let pendingTime: number | null = null;
+
+const account = {
+  get token() { try { return localStorage.getItem("dodge-token"); } catch { return null; } },
+  get name() { try { return localStorage.getItem("dodge-user"); } catch { return null; } },
+  set(token: string | null, name: string | null) {
+    try {
+      if (token && name) { localStorage.setItem("dodge-token", token); localStorage.setItem("dodge-user", name); }
+      else { localStorage.removeItem("dodge-token"); localStorage.removeItem("dodge-user"); }
+    } catch { /* storage blocked */ }
+  },
+};
+
+async function api(path: string, body?: unknown) {
+  const res = await fetch("/api/" + path, body === undefined ? undefined : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `request failed (${res.status})`);
+  return data;
+}
+
+// local history, used when the online leaderboard can't be reached
+function loadScores(): Score[] {
+  try { return JSON.parse(localStorage.getItem("dodge-scores") || "[]"); } catch { return []; }
+}
+function saveLocal(m: Mode, time: number) {
+  const s = loadScores();
+  s.push({ mode: m, time, date: new Date().toISOString() });
+  s.sort((a, b) => b.time - a.time);
+  try { localStorage.setItem("dodge-scores", JSON.stringify(s.slice(0, 50))); } catch { /* storage blocked */ }
+}
+function bestOf(m: Mode) {
+  return Math.max(0, ...loadScores().filter((s) => s.mode === m).map((s) => s.time));
+}
+
+async function renderScores() {
+  const me = account.name;
+  $("account-line").innerHTML = me ? `Logged in as <b>${me}</b> · <a href="#" id="logout">log out</a>` : "";
+  $("logout")?.addEventListener("click", (e) => { e.preventDefault(); account.set(null, null); renderScores(); });
+  try {
+    const b: Board = await api("leaderboard");
+    const ai = `<tr class="ai"><td>🤖 AI (best of ${b.ai.games} games, avg ${b.ai.average.toFixed(1)} s)</td><td>${b.ai.best.toFixed(1)} s</td></tr>`;
+    const rows = b.players.slice(0, 10).map((p, i) =>
+      `<tr><td class="${p.username === me ? "me" : ""}">${i + 1}. ${escapeHtml(p.username)} <span class="muted">(${p.games} games, avg ${p.average.toFixed(1)} s)</span></td><td>${p.best.toFixed(1)} s</td></tr>`);
+    $("scores").innerHTML = ai + (rows.join("") || `<tr><td class="muted">No players yet. Be the first!</td><td></td></tr>`);
+  } catch {
+    const rows = loadScores().slice(0, 8)
+      .map((s, i) => `<tr><td>${i + 1}. ${s.mode === "ai" ? "🤖 AI" : "🧑 You"}</td><td>${s.time.toFixed(1)} s</td></tr>`);
+    $("scores").innerHTML = `<tr><td class="muted" colspan="2">Online leaderboard unavailable, showing this device.</td></tr>` +
+      (rows.join("") || `<tr><td class="muted">No games yet</td><td></td></tr>`);
+  }
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+}
+
+async function postHuman(time: number) {
+  try {
+    const r = await api("score", { mode: "human", time, token: account.token });
+    $("save-msg").textContent = `Saved! Your best is ${r.best.toFixed(1)} s.`;
+    $("auth-form").classList.add("hidden");
+    pendingTime = null;
+    renderScores();
+  } catch (e) {
+    if ((e as Error).message.includes("log in")) account.set(null, null);
+    showAuth((e as Error).message);
+  }
+}
+
+function showAuth(error = "") {
+  $("save-box").classList.remove("hidden");
+  $("auth-form").classList.remove("hidden");
+  $("save-msg").textContent = "Want your time on the leaderboard? Log in or create an account.";
+  $("auth-error").textContent = error;
+}
+
+async function authAndSave(kind: "login" | "signup") {
+  const username = $<HTMLInputElement>("username").value.trim();
+  const password = $<HTMLInputElement>("password").value;
+  try {
+    const r = await api(kind, { username, password });
+    account.set(r.token, r.username);
+    $("auth-error").textContent = "";
+    if (pendingTime !== null) await postHuman(pendingTime);
+  } catch (e) {
+    $("auth-error").textContent = (e as Error).message;
+  }
+}
+$("auth-form").addEventListener("submit", (e) => { e.preventDefault(); authAndSave("login"); });
+$("signup-btn").addEventListener("click", () => authAndSave("signup"));
+
+function saveScore(m: Mode, time: number) {
+  saveLocal(m, time);
+  $("save-box").classList.add("hidden");
+  if (m === "ai") {
+    api("score", { mode: "ai", time }).catch(() => {});
+    return;
+  }
+  pendingTime = time;
+  if (account.token) {
+    $("save-box").classList.remove("hidden");
+    $("auth-form").classList.add("hidden");
+    $("save-msg").textContent = "Saving to the leaderboard...";
+    postHuman(time);
+  } else {
+    showAuth();
+  }
+}
+
+$("play-btn").addEventListener("click", () => start("human"));
+aiBtn.addEventListener("click", () => start("ai"));
+$("again-btn").addEventListener("click", () => start(mode));
+$("menu-btn").addEventListener("click", () => {
+  $("over").classList.add("hidden");
+  $("hud").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  renderScores();
+});
+renderScores();
+requestAnimationFrame(frame);

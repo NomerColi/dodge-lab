@@ -1,0 +1,27 @@
+{
+  "name": "learning-to-dodge",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx tools/dev-server.ts",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "parity": "tsx tools/parity.ts",
+    "postinstall": "node tools/copy-ort.mjs",
+    "test:api": "tsx tools/api-test.ts"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.3",
+    "onnxruntime-web": "1.22.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@netlify/functions": "4.2.1",
+    "@types/node": "22.20.5",
+    "@types/three": "0.180.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vite": "7.3.7"
+  }
+}
