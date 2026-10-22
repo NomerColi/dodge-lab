@@ -1,8 +1,9 @@
 # Teemo, Dodge!
 
 CS 4210 final project. A reinforcement learning agent learns to dodge League of Legends-style skills
-(Ezreal Q, Xerath W, Morgana W) under human-like limits, and a web game lets people play the same game
-and compare themselves to the AI on a leaderboard.
+(Ezreal Q, Xerath W, Morgana W) under human-like constraints, and a web game lets people play the same game
+and compare themselves to the AI on a leaderboard. The constraints make the AI play more like a person,
+but it is not a fully fair human comparison (see "What the AI still gets for free" below).
 
 ## Folder layout
 
@@ -85,13 +86,24 @@ npm run test:api                   # accounts + leaderboard tests
   lands and every 0.5 s after: 19 per tick (9 + AP x 0.1), up to double at low health.
 - Games end at 0 HP or 120 s.
 
-## Human-like limits (the AI and the player get the same rules)
+## Human-like constraints
 
 - The AI sees the game 200-250 ms late (reaction delay).
 - At most one click every 100 ms, and each click costs a little reward.
 - Small random aim and duration noise on the AI's clicks.
 - Action = (dx, dy, duration, abort). While walking, the move continues unless the agent aborts,
   like a player re-clicking.
+
+### What the AI still gets for free
+
+These constraints limit how fast and how precisely the AI acts, not how it perceives the game.
+The AI reads structured state features (exact positions, directions, radii and timers of every
+skill and enemy, as numbers), while a person has to interpret the rendered 3D scene: judge
+distances by eye, notice a cast ring, and estimate when a Xerath W lands. So the leaderboard is
+"humans vs. an agent with human-like reaction and click limits", not a perfectly fair comparison.
+
+Stretch idea: give the AI a small top-down image of the screen (e.g. 64x64, one channel each for
+enemies, projectiles and zones) and train a CNN on it, then compare it with the feature-based agent.
 
 ## Results so far
 
