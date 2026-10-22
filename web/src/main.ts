@@ -299,7 +299,8 @@ function draw(alpha: number) {
           (fill.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.35 * k;
         } else {
           const disk = m.getObjectByName("disk") as THREE.Mesh;
-          (disk.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.2 * Math.min(s.timer / Config.mwDuration * 2, 1);
+          // faint while it is being cast, then solid, fading in the last half of its time
+          (disk.material as THREE.MeshBasicMaterial).opacity = s.timer > Config.mwDuration ? 0.1 : 0.2 + 0.2 * Math.min(s.timer / Config.mwDuration * 2, 1);
         }
       }
     }

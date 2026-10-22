@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from .game import Q, XW, MW, _circle_hits_rect
+from .game import Q, XW, MW, _circle_hits_rect, mw_ticks_now
 
 
 class RandomAgent:
@@ -45,8 +45,8 @@ def predicted_damage(snap, path, cfg):
                         total += cfg.xw_damage
                     break
             else:
-                if t < timer and math.hypot(px - x, py - y) <= radius + r:
-                    total += cfg.mw_dps * dt
+                if mw_ticks_now(timer - t, cfg) and math.hypot(px - x, py - y) <= radius + r:
+                    total += cfg.mw_tick_damage
     return total
 
 

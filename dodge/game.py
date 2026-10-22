@@ -23,13 +23,13 @@ class Config:
     height: float = 1000.0
     # champion
     champ_radius: float = 65.0
-    move_speed: float = 330.0
+    move_speed: float = 350.0
     max_hp: float = 100.0
     # Ezreal Q: fast straight skillshot, highest damage
     q_speed: float = 2000.0
     q_width: float = 120.0
     q_length: float = 120.0
-    q_range: float = 1500.0
+    q_range: float = 1200.0           # League wiki values: range 1200, width 120, speed 2000, cast 0.25 s
     q_damage: float = 25.0
     q_windup: float = 0.25           # cast animation before the missile flies
     q_min_dist: float = 800.0        # Q is cast from at least this far away
@@ -37,10 +37,13 @@ class Config:
     xw_radius: float = 160.0
     xw_delay: float = 1.0
     xw_damage: float = 15.0
-    # Morgana W: instant circle that deals damage over time, lowest damage
-    mw_radius: float = 275.0
+    # Morgana W: circle that deals damage over time, lowest damage
+    # (League wiki: 0.25 s cast, radius 280, 5 s, damage on landing and every 0.5 s)
+    mw_radius: float = 280.0
+    mw_windup: float = 0.25
     mw_duration: float = 5.0
-    mw_dps: float = 8.0
+    mw_tick: float = 0.5
+    mw_tick_damage: float = 4.0
     mw_min_offset: float = 200.0     # Morgana W lands this far from the champion...
     mw_max_offset: float = 650.0     # ...up to this far (sometimes on top of it)
     # difficulty: casts per second grows over time
@@ -57,6 +60,15 @@ class Config:
 
 
 Q, XW, MW = 0, 1, 2
+
+
+def mw_ticks_now(timer, cfg):
+    """True if a Morgana W with `timer` seconds left deals a damage tick this tick:
+    when it lands (timer == duration) and every 0.5 s after, while it lasts."""
+    if timer > cfg.mw_duration + 1e-9 or timer <= 1e-9:
+        return False
+    k = (cfg.mw_duration - timer) / cfg.mw_tick
+    return abs(k - round(k)) < 1e-6
 SKILL_NAMES = ("ezreal_q", "xerath_w", "morgana_w")
 
 
@@ -68,7 +80,7 @@ class Skill:
     dx: float = 0.0          # direction (Q only)
     dy: float = 0.0
     radius: float = 0.0      # circles (W skills)
-    timer: float = 0.0       # Q: windup left; Xerath W: time until it lands; Morgana W: time left
+    timer: float = 0.0       # Q: windup left; Xerath W: time until it lands; Morgana W: time left (incl. windup)
     traveled: float = 0.0    # Q only
     alive: bool = True
     id: int = 0
@@ -192,7 +204,7 @@ class Game:
             ang = rng.uniform(0.0, 2 * math.pi)
             off = rng.uniform(c.mw_min_offset, c.mw_max_offset)
             s = Skill(MW, ch.x + math.cos(ang) * off, ch.y + math.sin(ang) * off,
-                      radius=c.mw_radius, timer=c.mw_duration)
+                      radius=c.mw_radius, timer=c.mw_windup + c.mw_duration)
         s.id = self.next_id
         self.next_id += 1
         self.skills.append(s)
@@ -239,8 +251,8 @@ class Game:
                         damage += c.xw_damage
                     s.alive = False
             else:
-                if math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
-                    damage += c.mw_dps * dt
+                if mw_ticks_now(s.timer, c) and math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
+                    damage += c.mw_tick_damage
                 s.timer -= dt
                 if s.timer <= 1e-9:
                     s.alive = False

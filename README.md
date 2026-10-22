@@ -70,10 +70,12 @@ npm run test:api                   # accounts + leaderboard tests
 ## Game rules (League units)
 
 - The view is 1800 x 1000 (about League's default camera) and follows the champion, like a locked
-  camera, so there are no walls. Champion radius 65, speed 330, 100 HP.
-- Ezreal Q: 0.25 s windup, then a 120 x 120 rectangle flying at 2000 units/s from the edge of the screen. 25 damage.
+  camera, so there are no walls. Champion radius 65, speed 350, 100 HP.
+- Ezreal Q (League wiki values): 0.25 s windup, then a 120-wide rectangle flying at 2000 units/s for 1200 units,
+  from the edge of the screen. 25 damage.
 - Xerath W: circle of radius 160 that lands 1.0 s after it appears. 15 damage.
-- Morgana W: circle of radius 275 for 5 s, 8 damage per second inside it.
+- Morgana W (League wiki values): 0.25 s cast, then a circle of radius 280 for 5 s that deals 4 damage when it
+  lands and every 0.5 s after to anyone inside.
 - Casts per second start at 0.5 and grow by 0.02 per second (max 2.5). Games end at 0 HP or 120 s.
 
 ## Human-like limits (the AI and the player get the same rules)

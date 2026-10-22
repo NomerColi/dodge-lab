@@ -8,21 +8,23 @@ export const Config = {
   width: 1800.0,
   height: 1000.0,
   champRadius: 65.0,
-  moveSpeed: 330.0,
+  moveSpeed: 350.0,
   maxHp: 100.0,
   qSpeed: 2000.0,
   qWidth: 120.0,
   qLength: 120.0,
-  qRange: 1500.0,
+  qRange: 1200.0,
   qDamage: 25.0,
   qWindup: 0.25,
   qMinDist: 800.0,
   xwRadius: 160.0,
   xwDelay: 1.0,
   xwDamage: 15.0,
-  mwRadius: 275.0,
+  mwRadius: 280.0,
+  mwWindup: 0.25,
   mwDuration: 5.0,
-  mwDps: 8.0,
+  mwTick: 0.5,
+  mwTickDamage: 4.0,
   mwMinOffset: 200.0,
   mwMaxOffset: 650.0,
   castRateStart: 0.5,
@@ -38,6 +40,14 @@ export const Config = {
 export type GameConfig = typeof Config;
 
 export const Q = 0, XW = 1, MW = 2;
+
+// same as mw_ticks_now in dodge/game.py: a Morgana W deals a tick when it lands
+// and every 0.5 s after, while it lasts
+export function mwTicksNow(timer: number, cfg: typeof Config): boolean {
+  if (timer > cfg.mwDuration + 1e-9 || timer <= 1e-9) return false;
+  const k = (cfg.mwDuration - timer) / cfg.mwTick;
+  return Math.abs(k - Math.round(k)) < 1e-6;
+}
 
 export interface Skill {
   kind: number;
@@ -185,7 +195,7 @@ export class Game {
     } else {
       const ang = rng.uniform(0, 2 * Math.PI);
       const off = rng.uniform(c.mwMinOffset, c.mwMaxOffset);
-      s = makeSkill(MW, ch.x + Math.cos(ang) * off, ch.y + Math.sin(ang) * off, 0, 0, c.mwRadius, c.mwDuration);
+      s = makeSkill(MW, ch.x + Math.cos(ang) * off, ch.y + Math.sin(ang) * off, 0, 0, c.mwRadius, c.mwWindup + c.mwDuration);
     }
     s.id = this.nextId++;
     this.skills.push(s);
@@ -230,7 +240,7 @@ export class Game {
           s.alive = false;
         }
       } else {
-        if (Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += c.mwDps * dt;
+        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += c.mwTickDamage;
         s.timer -= dt;
         if (s.timer <= 1e-9) s.alive = false;
       }
