@@ -275,6 +275,7 @@ function start(m: Mode) {
   $("menu").classList.add("hidden");
   $("over").classList.add("hidden");
   $("hud").classList.remove("hidden");
+  $("board").classList.add("hidden");
   $("mode-label").textContent = m === "ai" ? "AI playing" : "You";
 }
 
@@ -302,6 +303,7 @@ function finish() {
   $("over-detail").textContent =
     `${(g.clicks / Math.max(t, 1e-6) * 60).toFixed(0)} clicks per minute · best ${mode === "ai" ? "AI" : "player"} time ${bestOf(mode).toFixed(1)} s`;
   $("over").classList.remove("hidden");
+  $("board").classList.remove("hidden");
   renderScores();
 }
 
@@ -394,7 +396,7 @@ function draw(alpha: number) {
 // ---------- leaderboard and accounts (Netlify function at /api) ----------
 type Score = { mode: Mode; time: number; date: string };
 type Board = { players: { username: string; best: number; games: number; average: number }[];
-  ai: { best: number; games: number; average: number } };
+  ai: { best: number; games: number; average: number; top: { time: number; date: string }[] } };
 let pendingTime: number | null = null;
 
 const account = {
@@ -433,19 +435,26 @@ function bestOf(m: Mode) {
 
 async function renderScores() {
   const me = account.name;
-  $("account-line").innerHTML = me ? `Logged in as <b>${me}</b> · <a href="#" id="logout">log out</a>` : "";
+  $("account-line").innerHTML = me ? `Logged in as <b>${escapeHtml(me)}</b> · <a href="#" id="logout">log out</a>` : "";
   $("logout")?.addEventListener("click", (e) => { e.preventDefault(); account.set(null, null); renderScores(); });
+  const row = (rank: number, name: string, time: number, cls = "") =>
+    `<tr><td class="rank">${rank}.</td><td class="${cls}">${name}</td><td>${time.toFixed(1)} s</td></tr>`;
+  const empty = (text: string) => `<tr><td class="muted" colspan="3">${text}</td></tr>`;
   try {
     const b: Board = await api("leaderboard");
-    const ai = `<tr class="ai"><td>🤖 AI (best of ${b.ai.games} games, avg ${b.ai.average.toFixed(1)} s)</td><td>${b.ai.best.toFixed(1)} s</td></tr>`;
-    const rows = b.players.slice(0, 10).map((p, i) =>
-      `<tr><td class="${p.username === me ? "me" : ""}">${i + 1}. ${escapeHtml(p.username)} <span class="muted">(${p.games} games, avg ${p.average.toFixed(1)} s)</span></td><td>${p.best.toFixed(1)} s</td></tr>`);
-    $("scores").innerHTML = ai + (rows.join("") || `<tr><td class="muted">No players yet. Be the first!</td><td></td></tr>`);
+    $("players").innerHTML = b.players.map((p, i) =>
+      row(i + 1, `${escapeHtml(p.username)} <span class="muted small">(${p.games} games)</span>`, p.best, p.username === me ? "me" : ""),
+    ).join("") || empty("No players yet. Be the first!");
+    $("ai-runs").innerHTML = b.ai.top.map((r, i) =>
+      row(i + 1, `🤖 AI <span class="muted small">${new Date(r.date).toLocaleDateString()}</span>`, r.time),
+    ).join("") || empty("The AI hasn't played yet");
   } catch {
-    const rows = loadScores().slice(0, 8)
-      .map((s, i) => `<tr><td>${i + 1}. ${s.mode === "ai" ? "🤖 AI" : "🧑 You"}</td><td>${s.time.toFixed(1)} s</td></tr>`);
-    $("scores").innerHTML = `<tr><td class="muted" colspan="2">Online leaderboard unavailable, showing this device.</td></tr>` +
-      (rows.join("") || `<tr><td class="muted">No games yet</td><td></td></tr>`);
+    // offline: show this device's own runs
+    const local = loadScores();
+    const runs = (m: Mode, n: number) => local.filter((s) => s.mode === m).slice(0, n);
+    $("players").innerHTML = empty("Online leaderboard unavailable, showing this device.") +
+      (runs("human", 10).map((s, i) => row(i + 1, "🧑 You", s.time)).join("") || empty("No games yet"));
+    $("ai-runs").innerHTML = runs("ai", 3).map((s, i) => row(i + 1, "🤖 AI", s.time)).join("") || empty("No AI games yet");
   }
 }
 
@@ -513,6 +522,7 @@ $("menu-btn").addEventListener("click", () => {
   $("over").classList.add("hidden");
   $("hud").classList.add("hidden");
   $("menu").classList.remove("hidden");
+  $("board").classList.remove("hidden");
   renderScores();
 });
 renderScores();

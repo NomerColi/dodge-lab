@@ -43,4 +43,7 @@ const lb = await call("GET", "leaderboard");
 check("leaderboard order", lb.data.players[0].username === "rival" && lb.data.players[1].best === 31.5, lb.data);
 check("player average", Math.abs(lb.data.players[1].average - 25.75) < 1e-9, lb.data);
 check("ai stats", lb.data.ai.best === 60 && lb.data.ai.games === 2 && lb.data.ai.average === 50, lb.data);
+for (const time of [55, 70, 10]) await call("POST", "score", { mode: "ai", time });
+const lb2 = await call("GET", "leaderboard");
+check("ai top 3 runs", JSON.stringify(lb2.data.ai.top.map((r: { time: number }) => r.time)) === "[70,60,55]", lb2.data.ai);
 await server.stop();

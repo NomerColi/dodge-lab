@@ -3,7 +3,7 @@
 //   POST /api/signup       {username, password}            -> {token, username}
 //   POST /api/login        {username, password}            -> {token, username}
 //   POST /api/score        {mode: "human"|"ai", time, clicksPerMin, token?}
-//   GET  /api/leaderboard                                  -> {players: [...], ai: {...}}
+//   GET  /api/leaderboard        -> {players: top 10 by best time, ai: {best, games, average, top: 3 best runs}}
 //
 // Passwords are stored as salted PBKDF2 hashes. Login returns a signed token
 // (HMAC) that the browser keeps and sends with each score.
@@ -47,7 +47,8 @@ const validName = (u: unknown): u is string => typeof u === "string" && /^[A-Za-
 
 type User = { username: string; salt: string; hash: string; created: string };
 type PlayerScore = { username: string; best: number; games: number; total: number; updated: string };
-type AiStats = { best: number; games: number; total: number };
+type AiRun = { time: number; date: string };
+type AiStats = { best: number; games: number; total: number; top?: AiRun[] };
 
 export default async (req: Request) => {
   const users = getStore("users");
@@ -61,10 +62,10 @@ export default async (req: Request) => {
       const ai = ((await scores.get("ai", { type: "json" })) as AiStats | null) ?? { best: 0, games: 0, total: 0 };
       players.sort((a, b) => b.best - a.best);
       return json({
-        players: players.slice(0, 20).map((p) => ({
+        players: players.slice(0, 10).map((p) => ({
           username: p.username, best: p.best, games: p.games, average: p.total / Math.max(p.games, 1),
         })),
-        ai: { best: ai.best, games: ai.games, average: ai.total / Math.max(ai.games, 1) },
+        ai: { best: ai.best, games: ai.games, average: ai.total / Math.max(ai.games, 1), top: ai.top ?? [] },
       });
     }
 
@@ -95,7 +96,9 @@ export default async (req: Request) => {
       if (typeof time !== "number" || !(time > 0) || time > MAX_TIME + 0.01) return json({ error: "bad score" }, 400);
       if (mode === "ai") {
         const ai = ((await scores.get("ai", { type: "json" })) as AiStats | null) ?? { best: 0, games: 0, total: 0 };
-        await scores.setJSON("ai", { best: Math.max(ai.best, time), games: ai.games + 1, total: ai.total + time });
+        const top = [...(ai.top ?? []), { time, date: new Date().toISOString() }]
+          .sort((x, y) => y.time - x.time).slice(0, 3); // the AI's 3 best runs
+        await scores.setJSON("ai", { best: Math.max(ai.best, time), games: ai.games + 1, total: ai.total + time, top });
         return json({ ok: true });
       }
       const username = await checkToken(token);
