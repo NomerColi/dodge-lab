@@ -106,10 +106,9 @@ class Config:
     enemy_ring_x: float = 780.0      # enemies stay on this ellipse around the champion,
     enemy_ring_y: float = 400.0      # just inside the edge of the 1800 x 1000 screen
     q_side_angle: float = 0.45       # Ezreal stays within this angle (rad) of straight left/right
-    # difficulty: cooldowns are divided by `haste`, which grows over time
-    haste_start: float = 1.0          # real rank 1 cooldowns at the start
-    haste_growth: float = 0.01       # +1 ability haste per second (haste = 1 + AH / 100)...
-    haste_max: float = 2.0           # ...up to 100 ability haste (cooldowns halved) at 100 s
+    # difficulty: enemies gain ability haste with each level; cooldowns are divided by 1 + AH / 100
+    ah_per_level: float = 12.5       # +12.5 AH per level after the first...
+    ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 9
     level_interval: float = 12.0     # enemies gain a level this often (tuned so a game lasts about a minute)
     # click limits (human-like)
     min_duration: float = 0.1
@@ -231,9 +230,12 @@ class Game:
         return True
 
     # ---------- enemies ----------
-    def haste(self):
+    def ability_haste(self):
         c = self.cfg
-        return min(c.haste_start + c.haste_growth * self.time, c.haste_max)
+        return min(c.ah_per_level * (self.level() - 1), c.ah_max)
+
+    def haste(self):
+        return 1.0 + self.ability_haste() / 100.0
 
     def level(self):
         return enemy_level(self.time, self.cfg.level_interval)

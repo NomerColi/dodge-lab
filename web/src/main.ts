@@ -330,10 +330,11 @@ function updateLevels(g: Game) {
     shownLevel = lv;
     const r = skillRank(lv);
     $("enemy-lv").textContent = String(lv);
+    $("enemy-ah").textContent = g.abilityHaste().toFixed(1).replace(/\.0$/, "");
     $("skill-ranks").innerHTML = [Q, XW, MW].map((k) => {
       const dmg = skillDamage(k, lv);
       const text = k === MW ? `${dmg.toFixed(0)}-${(2 * dmg).toFixed(0)}/tick` : `${dmg.toFixed(0)} dmg`;
-      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${SKILL_LABELS[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${skillCooldown(k, lv)} s</div>`;
+      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${SKILL_LABELS[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${(skillCooldown(k, lv) / g.haste()).toFixed(1)} s</div>`;
     }).join("");
   }
   const next = lv < MAX_LEVEL ? (lv * g.cfg.levelInterval - g.time).toFixed(0) + " s" : "max";

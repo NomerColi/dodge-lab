@@ -74,9 +74,8 @@ export const Config = {
   enemyRingX: 780.0,
   enemyRingY: 400.0,
   qSideAngle: 0.45,
-  hasteStart: 1.0,
-  hasteGrowth: 0.01, // +1 ability haste per second...
-  hasteMax: 2.0, // ...up to 100 ability haste (cooldowns halved) at 100 s
+  ahPerLevel: 12.5, // +12.5 ability haste per level after the first...
+  ahMax: 100.0, // ...up to 100 AH (cooldowns halved) at level 9
   levelInterval: 12.0,
   minDuration: 0.1,
   maxDuration: 1.0,
@@ -211,9 +210,13 @@ export class Game {
   }
 
   // ---------- enemies ----------
-  haste(): number {
+  abilityHaste(): number {
     const c = this.cfg;
-    return Math.min(c.hasteStart + c.hasteGrowth * this.time, c.hasteMax);
+    return Math.min(c.ahPerLevel * (this.level() - 1), c.ahMax);
+  }
+
+  haste(): number {
+    return 1.0 + this.abilityHaste() / 100.0;
   }
 
   level(): number {
