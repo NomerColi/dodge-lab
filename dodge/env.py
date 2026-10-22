@@ -78,13 +78,14 @@ class DodgeEnv(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, config=None, reaction_delay=(4, 5), click_cost=0.02,
-                 survive_reward=0.01, damage_scale=0.1, use_abort=True, noisy_clicks=True):
+                 survive_reward=0.01, damage_scale=None, use_abort=True, noisy_clicks=True):
         super().__init__()
         self.cfg = config or Config()
         self.reaction_delay = reaction_delay      # in ticks: 4-5 ticks = 200-250 ms
         self.click_cost = click_cost
         self.survive_reward = survive_reward
-        self.damage_scale = damage_scale
+        # losing all health costs 10 reward, whatever the champion's max health is
+        self.damage_scale = 10.0 / self.cfg.max_hp if damage_scale is None else damage_scale
         self.use_abort = use_abort                # False = re-decide every tick (ablation)
         self.noisy_clicks = noisy_clicks
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32)

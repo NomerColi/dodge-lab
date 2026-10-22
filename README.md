@@ -70,12 +70,14 @@ npm run test:api                   # accounts + leaderboard tests
 ## Game rules (League units)
 
 - The view is 1800 x 1000 (about League's default camera) and follows the champion, like a locked
-  camera, so there are no walls. Champion radius 65, speed 350, 100 HP.
+  camera, so there are no walls. The champion is Teemo at level 1: radius 65, speed 330, 615 HP,
+  24 armor, 30 magic resist. Skill damage is each skill at rank 1 (no items), after Teemo's armor/MR.
 - Ezreal Q (League wiki values): 0.25 s windup, then a 120-wide rectangle flying at 2000 units/s for 1200 units,
-  from the edge of the screen. 25 damage.
-- Xerath W: circle of radius 160 that lands 1.0 s after it appears. 15 damage.
-- Morgana W (League wiki values): 0.25 s cast, then a circle of radius 280 for 5 s that deals 4 damage when it
-  lands and every 0.5 s after to anyone inside.
+  from the edge of the screen. 79 damage (20 + 130% of Ezreal's 60 AD = 98, after armor).
+- Xerath W: circle of radius 160 that lands 1.0 s after it appears (easier than the real 275 / ~0.78 s).
+  38.5 damage (50 magic after MR).
+- Morgana W (League wiki values): 0.25 s cast, then a circle of radius 280 for 5 s that deals damage when it
+  lands and every 0.5 s after: 6.9 per tick (9 magic after MR), up to double at low health.
 - Casts per second start at 0.5 and grow by 0.02 per second (max 2.5). Games end at 0 HP or 120 s.
 
 ## Human-like limits (the AI and the player get the same rules)

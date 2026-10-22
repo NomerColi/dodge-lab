@@ -8,23 +8,23 @@ export const Config = {
   width: 1800.0,
   height: 1000.0,
   champRadius: 65.0,
-  moveSpeed: 350.0,
-  maxHp: 100.0,
+  moveSpeed: 330.0,
+  maxHp: 615.0, // Teemo at level 1
   qSpeed: 2000.0,
   qWidth: 120.0,
   qLength: 120.0,
   qRange: 1200.0,
-  qDamage: 25.0,
+  qDamage: (98.0 * 100) / 124, // see dodge/game.py
   qWindup: 0.25,
   qMinDist: 800.0,
   xwRadius: 160.0,
   xwDelay: 1.0,
-  xwDamage: 15.0,
+  xwDamage: (50.0 * 100) / 130,
   mwRadius: 280.0,
   mwWindup: 0.25,
   mwDuration: 5.0,
   mwTick: 0.5,
-  mwTickDamage: 4.0,
+  mwTickDamage: (9.0 * 100) / 130,
   mwMinOffset: 200.0,
   mwMaxOffset: 650.0,
   castRateStart: 0.5,
@@ -240,7 +240,7 @@ export class Game {
           s.alive = false;
         }
       } else {
-        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += c.mwTickDamage;
+        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += c.mwTickDamage * (2.0 - ch.hp / c.maxHp);
         s.timer -= dt;
         if (s.timer <= 1e-9) s.alive = false;
       }

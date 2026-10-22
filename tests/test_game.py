@@ -52,7 +52,7 @@ def test_morgana_damage_over_time():
     ch = g.champ
     g.skills.append(Skill(MW, ch.x, ch.y, radius=275, timer=5.0))
     total = sum(g.step() for _ in range(40))      # 2 seconds inside: ticks at 0, 0.5, 1.0, 1.5 s
-    assert math.isclose(total, 4 * g.cfg.mw_tick_damage, rel_tol=1e-6)
+    assert 4 * g.cfg.mw_tick_damage < total < 4 * 1.1 * g.cfg.mw_tick_damage   # grows a little with missing health
 
 
 def test_click_gap_and_no_walls():
