@@ -13,6 +13,11 @@ from dataclasses import dataclass, field
 from .rng import Rng
 
 
+# Ability power shared by all three casters. Skill damage below uses each skill's
+# rank 1 formula; AP is tuned so a game lasts about a minute.
+AP = 100.0
+
+
 @dataclass
 class Config:
     # time
@@ -21,34 +26,34 @@ class Config:
     # map (about the default League camera view, in League units)
     width: float = 1800.0
     height: float = 1000.0
-    # champion: Teemo at level 1 (health 615, armor 24, magic resist 30, speed 330)
+    # champion
     champ_radius: float = 65.0
-    move_speed: float = 330.0
+    move_speed: float = 370.0
     max_hp: float = 615.0
     # Ezreal Q: fast straight skillshot, highest damage
     q_speed: float = 2000.0
     q_width: float = 120.0
     q_length: float = 120.0
     q_range: float = 1200.0           # League wiki values: range 1200, width 120, speed 2000, cast 0.25 s
-    q_damage: float = 98.0 * 100 / 124   # rank 1: 20 + 130% of Ezreal's 60 AD, after Teemo's 24 armor = 79.0
+    q_damage: float = 20.0 + 60.0 * 1.3 + AP * 0.4   # base + Ezreal's level 1 AD x 1.3 + AP x 0.4
     q_windup: float = 0.25           # cast animation before the missile flies
     q_min_dist: float = 800.0        # Q is cast from at least this far away
     # Xerath W: delayed circle with a warning, middle damage
     xw_radius: float = 160.0
     xw_delay: float = 1.0
-    xw_damage: float = 50.0 * 100 / 130  # rank 1: 50 magic, after Teemo's 30 magic resist = 38.5
+    xw_damage: float = 50.0 + AP * 0.65              # base + AP x 0.65
     # Morgana W: circle that deals damage over time, lowest damage
     # (League wiki: 0.25 s cast, radius 280, 5 s, damage on landing and every 0.5 s)
     mw_radius: float = 280.0
     mw_windup: float = 0.25
     mw_duration: float = 5.0
     mw_tick: float = 0.5
-    mw_tick_damage: float = 9.0 * 100 / 130   # rank 1: 9 magic per tick (up to 2x at low health), after MR = 6.9
+    mw_tick_damage: float = 9.0 + AP * 0.1            # per tick: base + AP x 0.1 (up to 2x at low health)
     mw_min_offset: float = 200.0     # Morgana W lands this far from the champion...
     mw_max_offset: float = 650.0     # ...up to this far (sometimes on top of it)
     # difficulty: casts per second grows over time
     cast_rate_start: float = 0.5
-    cast_rate_growth: float = 0.02   # extra casts per second, per second survived
+    cast_rate_growth: float = 0.004  # extra casts per second, per second survived
     cast_rate_max: float = 2.5
     skill_weights: tuple = (0.5, 0.3, 0.2)   # Q, Xerath W, Morgana W
     # click limits (human-like)

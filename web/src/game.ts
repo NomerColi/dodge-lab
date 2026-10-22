@@ -2,33 +2,36 @@
 // browser game follows exactly the same rules the AI was trained on.
 import { Rng } from "./rng";
 
+// Ability power shared by all three casters (same as AP in dodge/game.py)
+export const AP = 100.0;
+
 export const Config = {
   dt: 0.05,
   maxTime: 120.0,
   width: 1800.0,
   height: 1000.0,
   champRadius: 65.0,
-  moveSpeed: 330.0,
-  maxHp: 615.0, // Teemo at level 1
+  moveSpeed: 370.0,
+  maxHp: 615.0,
   qSpeed: 2000.0,
   qWidth: 120.0,
   qLength: 120.0,
   qRange: 1200.0,
-  qDamage: (98.0 * 100) / 124, // see dodge/game.py
+  qDamage: 20.0 + 60.0 * 1.3 + AP * 0.4, // rank 1 formulas, see dodge/game.py
   qWindup: 0.25,
   qMinDist: 800.0,
   xwRadius: 160.0,
   xwDelay: 1.0,
-  xwDamage: (50.0 * 100) / 130,
+  xwDamage: 50.0 + AP * 0.65,
   mwRadius: 280.0,
   mwWindup: 0.25,
   mwDuration: 5.0,
   mwTick: 0.5,
-  mwTickDamage: (9.0 * 100) / 130,
+  mwTickDamage: 9.0 + AP * 0.1,
   mwMinOffset: 200.0,
   mwMaxOffset: 650.0,
   castRateStart: 0.5,
-  castRateGrowth: 0.02,
+  castRateGrowth: 0.004,
   castRateMax: 2.5,
   skillWeights: [0.5, 0.3, 0.2],
   minDuration: 0.1,

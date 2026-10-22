@@ -25,7 +25,7 @@ def test_fast_q_does_not_tunnel():
         g.skills = [Skill(Q, ch.x - 500 - offset, ch.y, 1.0, 0.0)]
         hit = sum(g.step() for _ in range(8))
         assert hit == g.cfg.q_damage, offset
-        ch.hp = 100
+        ch.hp = g.cfg.max_hp
 
 
 def test_q_misses_when_far_sideways():
