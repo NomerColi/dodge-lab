@@ -69,8 +69,9 @@ npm run test:api                   # accounts + leaderboard tests
 
 ## Game rules (League units)
 
-- Map 1800 x 1000 (about the default camera view). Champion radius 65, speed 330, 100 HP.
-- Ezreal Q: 0.25 s windup, then a 120 x 120 rectangle flying at 2000 units/s from the map edge. 25 damage.
+- The view is 1800 x 1000 (about League's default camera) and follows the champion, like a locked
+  camera, so there are no walls. Champion radius 65, speed 330, 100 HP.
+- Ezreal Q: 0.25 s windup, then a 120 x 120 rectangle flying at 2000 units/s from the edge of the screen. 25 damage.
 - Xerath W: circle of radius 160 that lands 1.0 s after it appears. 15 damage.
 - Morgana W: circle of radius 275 for 5 s, 8 damage per second inside it.
 - Casts per second start at 0.5 and grow by 0.02 per second (max 2.5). Games end at 0 HP or 120 s.
@@ -82,3 +83,13 @@ npm run test:api                   # accounts + leaderboard tests
 - Small random aim and duration noise on the AI's clicks.
 - Action = (dx, dy, duration, abort). While walking, the move continues unless the agent aborts,
   like a player re-clicking.
+
+## Results so far
+
+| Agent | Mean survival (50 games) | Best | Clicks/min |
+|---|---|---|---|
+| PPO, 6M steps (`runs/ppo_follow`) | 32.5 s | 53.1 s | 114 |
+| Hand-coded dodger | 35.1 s | 52.5 s | 82 |
+
+An earlier version had walls; the agent learned to hug the right wall (62% of the time) and
+averaged 28.5 s, which is why the camera now follows the champion.

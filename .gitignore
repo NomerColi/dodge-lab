@@ -3,6 +3,6 @@ __pycache__/
 .ipynb_checkpoints/
 *.log
 runs/*
-!runs/ppo_qfeat/
+!runs/ppo_follow/
 web/tools/parity_trace.json
 .DS_Store
