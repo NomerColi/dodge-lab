@@ -33,7 +33,7 @@ export const Config = {
   mwRange: 900.0,
   mwCooldown: 12.0,
   castTime: 0.25,
-  enemySpeed: 330.0,
+  enemySpeed: 400.0,
   enemyRingX: 780.0,
   enemyRingY: 400.0,
   qSideAngle: 0.45,

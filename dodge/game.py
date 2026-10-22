@@ -59,7 +59,7 @@ class Config:
     mw_cooldown: float = 12.0
     # enemy champions
     cast_time: float = 0.25          # cast animation of every skill (League wiki)
-    enemy_speed: float = 330.0
+    enemy_speed: float = 400.0
     enemy_ring_x: float = 780.0      # enemies stay on this ellipse around the champion,
     enemy_ring_y: float = 400.0      # just inside the edge of the 1800 x 1000 screen
     q_side_angle: float = 0.45       # Ezreal stays within this angle (rad) of straight left/right

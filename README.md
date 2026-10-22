@@ -41,7 +41,7 @@ python export_onnx.py --model runs/ppo_main/model.zip --out web/public/policy.on
 
 Or open `code_claude1.ipynb` and run the cells in order.
 
-Ablations: `--no-delay` (no reaction delay) and `--no-abort` (re-decide every tick).
+Ablation: `--no-delay` (no reaction delay).
 
 ## Run the website locally
 
@@ -74,8 +74,9 @@ npm run test:api                   # accounts + leaderboard tests
   camera, so there are no walls. The champion (Teemo) has radius 65, speed 370 and 615 HP.
   Skill damage uses each skill's rank 1 formula with one shared AP value, AP = 100, tuned so the
   hand-coded dodger lasts about a minute (58 s mean over 60 games).
-- Three enemy champions, Ezreal, Xerath and Morgana, walk around near the edge of the screen (Ezreal
-  stays to the left or right, at long range). Each skill has a visible 0.25 s cast animation and
+- Three enemy champions, Ezreal, Xerath and Morgana, walk around near the edge of the screen at speed 400 (Ezreal
+  stays to the left or right, at long range). They are faster than Teemo (370) on purpose: at 330,
+  just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
   comes out of its caster. Cooldowns start at the real rank 1 values (Q 5.5 s, Xerath W 14 s,
   Morgana W 12 s) and get shorter over time (divided by 1 + 0.002 x seconds survived).
 - Ezreal Q (League wiki values): a 120-wide rectangle flying at 2000 units/s for 1200 units.

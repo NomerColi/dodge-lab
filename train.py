@@ -3,7 +3,6 @@
 Usage:
     python train.py --name ppo_main --steps 3000000
     python train.py --name no_delay --steps 3000000 --no-delay      # ablation
-    python train.py --name no_abort --steps 3000000 --no-abort      # ablation
 
 Saves runs/<name>/model.zip, vecnormalize.pkl and a learning-curve CSV.
 """
@@ -61,7 +60,6 @@ def main():
     p.add_argument("--envs", type=int, default=8)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--no-delay", action="store_true", help="ablation: no reaction delay")
-    p.add_argument("--no-abort", action="store_true", help="ablation: re-decide every tick")
     p.add_argument("--subproc", action="store_true", help="run games in parallel processes")
     p.add_argument("--threads", type=int, default=0, help="limit PyTorch CPU threads (0 = default)")
     args = p.parse_args()
@@ -73,8 +71,6 @@ def main():
     env_kwargs = {}
     if args.no_delay:
         env_kwargs["reaction_delay"] = (0, 0)
-    if args.no_abort:
-        env_kwargs["use_abort"] = False
 
     vec_cls = SubprocVecEnv if args.subproc else DummyVecEnv
     venv = make_vec_env(DodgeEnv, n_envs=args.envs, seed=args.seed,
