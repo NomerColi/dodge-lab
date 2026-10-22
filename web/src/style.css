@@ -53,15 +53,16 @@ td.me { color: var(--accent); font-weight: 700; }
 tr.ai td { color: #ffd34d; }
 a { color: var(--accent); }
 
-/* leaderboard on the right; the menu panels move left to make room */
+/* leaderboard on the right; the menu stays centered, so wide screens only */
 .side { position: absolute; right: 16px; top: 16px; width: 320px; max-height: calc(100% - 32px); overflow: auto;
   background: var(--panel); border: 1px solid #2a3442; border-radius: 12px; padding: 18px 20px; }
 .side h2 { margin: 0 0 6px; font-size: 18px; }
 .side h3 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .side td.rank { width: 2em; color: var(--muted); }
 .side td.muted { text-align: left; }
-@media (min-width: 1000px) { .panel { left: calc(50% - 170px); } }
-@media (max-width: 999px) {
+@media (max-width: 1279px) {
   .side { position: static; width: auto; margin: 16px; }
-  #app:has(#menu:not(.hidden)) .side, #app:has(#over:not(.hidden)) .side { position: absolute; left: 0; right: 0; bottom: 0; top: auto; max-height: 40%; }
+  #app:has(#menu:not(.hidden)) .side, #app:has(#over:not(.hidden)) .side { position: absolute; left: 0; right: 0; bottom: 0; top: auto; max-height: calc(45% - 32px); }
+  /* the menu stays horizontally centered but sits in the top half, above the leaderboard */
+  .panel { top: 16px; transform: translateX(-50%); max-height: calc(55% - 16px); }
 }
