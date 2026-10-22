@@ -75,8 +75,8 @@ export const Config = {
   enemyRingY: 400.0,
   qSideAngle: 0.45,
   hasteStart: 1.0,
-  hasteGrowth: 0.0, // off: enemy levels make the game harder over time instead
-  hasteMax: 3.0,
+  hasteGrowth: 0.01, // +1 ability haste per second...
+  hasteMax: 2.0, // ...up to 100 ability haste (cooldowns halved) at 100 s
   levelInterval: 12.0,
   minDuration: 0.1,
   maxDuration: 1.0,

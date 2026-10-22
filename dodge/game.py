@@ -108,8 +108,8 @@ class Config:
     q_side_angle: float = 0.45       # Ezreal stays within this angle (rad) of straight left/right
     # difficulty: cooldowns are divided by `haste`, which grows over time
     haste_start: float = 1.0          # real rank 1 cooldowns at the start
-    haste_growth: float = 0.0        # off: enemy levels (below) make the game harder over time instead
-    haste_max: float = 3.0
+    haste_growth: float = 0.01       # +1 ability haste per second (haste = 1 + AH / 100)...
+    haste_max: float = 2.0           # ...up to 100 ability haste (cooldowns halved) at 100 s
     level_interval: float = 12.0     # enemies gain a level this often (tuned so a game lasts about a minute)
     # click limits (human-like)
     min_duration: float = 0.1

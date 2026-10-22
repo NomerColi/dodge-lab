@@ -73,8 +73,9 @@ npm run test:api                   # accounts + leaderboard tests
 - The view is 1800 x 1000 (about League's default camera) and follows the champion, like a locked
   camera, so there are no walls. The champion (Teemo) has radius 65, speed 370 and 615 HP.
   Skill damage uses each skill's formula at its current rank with one shared AP value, AP = 100.
-- Enemies level up every 12 s (up to 18), tuned so the hand-coded dodger lasts about a minute
-  (54.5 s mean over 60 games). Each enemy maxes its skill first, so it reaches rank 1/2/3/4/5 at
+- Enemies level up every 12 s (up to 18), and they gain +1 ability haste per second up to 100 at
+  100 s (cooldowns divided by 1 + AH / 100, so halved at the end). The hand-coded dodger lasts
+  46 s on average (50 games), and no game reaches the 120 s cap. Each enemy maxes its skill first, so it reaches rank 1/2/3/4/5 at
   level 1/4/5/7/9. Damage and cooldowns follow the League wiki per rank, and Ezreal's AD grows by
   3.75 per level with League's stat growth formula. The web game shows the level on each enemy,
   the current ranks, damage and cooldowns in the HUD, and a banner on every level-up.
