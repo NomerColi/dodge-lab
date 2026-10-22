@@ -156,18 +156,19 @@ class Game:
         c, ch, rng = self.cfg, self.champ, self.rng
         kind = self._pick_kind() if kind is None else kind
         if kind == Q:
-            # fired from a random point on the map border toward the champion,
-            # aimed at where the champion is going (with some random lead)
+            # fired from a random point on the edge of the screen (which follows
+            # the champion) toward the champion, aimed at where it is going
+            hw, hh = c.width / 2, c.height / 2
             for _ in range(10):
                 side = rng.randint(0, 3)
                 if side == 0:
-                    sx, sy = rng.uniform(0, c.width), 0.0
+                    sx, sy = ch.x + rng.uniform(-hw, hw), ch.y - hh
                 elif side == 1:
-                    sx, sy = rng.uniform(0, c.width), c.height
+                    sx, sy = ch.x + rng.uniform(-hw, hw), ch.y + hh
                 elif side == 2:
-                    sx, sy = 0.0, rng.uniform(0, c.height)
+                    sx, sy = ch.x - hw, ch.y + rng.uniform(-hh, hh)
                 else:
-                    sx, sy = c.width, rng.uniform(0, c.height)
+                    sx, sy = ch.x + hw, ch.y + rng.uniform(-hh, hh)
                 if math.hypot(ch.x - sx, ch.y - sy) >= c.q_min_dist:
                     break
             dist = math.hypot(ch.x - sx, ch.y - sy)
@@ -208,8 +209,8 @@ class Game:
         # champion movement
         if ch.move_left > 0:
             t = min(dt, ch.move_left)
-            ch.x = min(max(ch.x + ch.move_dx * c.move_speed * t, r), c.width - r)
-            ch.y = min(max(ch.y + ch.move_dy * c.move_speed * t, r), c.height - r)
+            ch.x += ch.move_dx * c.move_speed * t
+            ch.y += ch.move_dy * c.move_speed * t
             ch.move_left = max(ch.move_left - dt, 0.0)
         ch.since_click += dt
 

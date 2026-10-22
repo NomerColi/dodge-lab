@@ -156,13 +156,15 @@ export class Game {
     if (kind === undefined) kind = this.pickKind();
     let s: Skill;
     if (kind === Q) {
+      // from the edge of the screen, which follows the champion
       let sx = 0, sy = 0;
+      const hw = c.width / 2, hh = c.height / 2;
       for (let i = 0; i < 10; i++) {
         const side = rng.randint(0, 3);
-        if (side === 0) { sx = rng.uniform(0, c.width); sy = 0; }
-        else if (side === 1) { sx = rng.uniform(0, c.width); sy = c.height; }
-        else if (side === 2) { sx = 0; sy = rng.uniform(0, c.height); }
-        else { sx = c.width; sy = rng.uniform(0, c.height); }
+        if (side === 0) { sx = ch.x + rng.uniform(-hw, hw); sy = ch.y - hh; }
+        else if (side === 1) { sx = ch.x + rng.uniform(-hw, hw); sy = ch.y + hh; }
+        else if (side === 2) { sx = ch.x - hw; sy = ch.y + rng.uniform(-hh, hh); }
+        else { sx = ch.x + hw; sy = ch.y + rng.uniform(-hh, hh); }
         if (Math.hypot(ch.x - sx, ch.y - sy) >= c.qMinDist) break;
       }
       const dist = Math.hypot(ch.x - sx, ch.y - sy);
@@ -197,8 +199,8 @@ export class Game {
 
     if (ch.moveLeft > 0) {
       const t = Math.min(dt, ch.moveLeft);
-      ch.x = Math.min(Math.max(ch.x + ch.moveDx * c.moveSpeed * t, r), c.width - r);
-      ch.y = Math.min(Math.max(ch.y + ch.moveDy * c.moveSpeed * t, r), c.height - r);
+      ch.x += ch.moveDx * c.moveSpeed * t;
+      ch.y += ch.moveDy * c.moveSpeed * t;
       ch.moveLeft = Math.max(ch.moveLeft - dt, 0);
     }
     ch.sinceClick += dt;

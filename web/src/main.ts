@@ -24,24 +24,21 @@ scene.add(sun);
 // game (x, y) -> world (x, 0, z). The map is centered on the origin.
 const toWorld = (x: number, y: number, h = 0) => new THREE.Vector3(x - W / 2, h, y - H / 2);
 
+// no walls: the ground and grid move with the champion (the grid snaps to its
+// cell size so it looks fixed to the world, which shows that you are moving)
+const CELL = 100;
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(W, H),
+  new THREE.PlaneGeometry(W * 4, H * 6),
   new THREE.MeshStandardMaterial({ color: 0x2f4a2c, roughness: 1 }),
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
-const grid = new THREE.GridHelper(W, 18, 0x3e5c39, 0x3e5c39);
-grid.scale.z = H / W;
-(grid.material as THREE.Material).opacity = 0.25;
+const grid = new THREE.GridHelper(W * 4, (W * 4) / CELL, 0x3e5c39, 0x3e5c39);
+(grid.material as THREE.Material).opacity = 0.4;
 (grid.material as THREE.Material).transparent = true;
 grid.position.y = 0.5;
 scene.add(grid);
-const border = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(W, 1, H)),
-  new THREE.LineBasicMaterial({ color: 0x7a8c6a }),
-);
-border.position.y = 1;
-scene.add(border);
+const camOffset = new THREE.Vector3();
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -62,6 +59,7 @@ function resize() {
     }));
     dist *= extent / 0.94;
   }
+  camOffset.copy(camera.position);
 }
 window.addEventListener("resize", resize);
 resize();
@@ -273,6 +271,11 @@ function draw(alpha: number) {
     const x = prevChamp.x + (ch.x - prevChamp.x) * alpha;
     const y = prevChamp.y + (ch.y - prevChamp.y) * alpha;
     champ.position.copy(toWorld(x, y));
+    // camera locked on the champion, like League's locked camera
+    camera.position.copy(champ.position).add(camOffset);
+    camera.lookAt(champ.position);
+    ground.position.set(champ.position.x, 0, champ.position.z);
+    grid.position.set(Math.round(champ.position.x / CELL) * CELL, 0.5, Math.round(champ.position.z / CELL) * CELL);
     if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
 
     const alive = new Set<number>();

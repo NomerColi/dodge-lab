@@ -70,8 +70,8 @@ class ScriptedDodger:
             pts, x, y = [], snap["x"], snap["y"]
             for _ in range(steps):
                 pts.append((x, y))
-                x = min(max(x + dx * cfg.move_speed * cfg.dt, r), cfg.width - r)
-                y = min(max(y + dy * cfg.move_speed * cfg.dt, r), cfg.height - r)
+                x += dx * cfg.move_speed * cfg.dt
+                y += dy * cfg.move_speed * cfg.dt
             return pts
 
         ch = g.champ
@@ -81,13 +81,10 @@ class ScriptedDodger:
             return np.array([0, 0, 0, -1], np.float32)
 
         best, best_risk = None, cur_risk
-        # pull gently toward the center so it doesn't get stuck at a wall
-        to_cx, to_cy = cfg.width / 2 - snap["x"], cfg.height / 2 - snap["y"]
         for k in range(8):
             a = k * math.pi / 4
             dx, dy = math.cos(a), math.sin(a)
             risk = predicted_damage(snap, path_for(dx, dy), cfg)
-            risk -= 1e-4 * (dx * to_cx + dy * to_cy)
             if risk < best_risk - self.margin * 1e-3:
                 best, best_risk = (dx, dy), risk
         if best is None:

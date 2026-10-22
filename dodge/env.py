@@ -36,8 +36,8 @@ def encode_observation(snap, champ, can_click, cfg):
     Layout: [self features (9)] + [16 skill slots x 13 features]."""
     obs = np.zeros(OBS_DIM, dtype=np.float32)
     cx, cy = snap["x"], snap["y"]
-    obs[0] = cx / cfg.width * 2 - 1
-    obs[1] = cy / cfg.height * 2 - 1
+    obs[0] = 0.0                                   # unused: the camera follows the champion,
+    obs[1] = 0.0                                   # so there are no walls to know about
     obs[2] = snap["hp"] / cfg.max_hp
     obs[3] = 1.0 if champ.move_left > 0 else 0.0
     obs[4] = champ.move_dx if champ.move_left > 0 else 0.0

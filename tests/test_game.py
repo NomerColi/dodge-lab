@@ -55,7 +55,7 @@ def test_morgana_damage_over_time():
     assert math.isclose(total, 2 * g.cfg.mw_dps, rel_tol=1e-6)
 
 
-def test_click_gap_and_walls():
+def test_click_gap_and_no_walls():
     g = Game(1)
     g.next_cast = 1e9
     assert g.click(1, 0, 1.0, noisy=False)
@@ -63,7 +63,7 @@ def test_click_gap_and_walls():
     for _ in range(200):
         g.step()
         g.click(1, 0, 1.0, noisy=False)
-    assert g.champ.x == g.cfg.width - g.cfg.champ_radius
+    assert g.champ.x > g.cfg.width              # no walls: the camera follows the champion
 
 
 def test_same_seed_same_game():

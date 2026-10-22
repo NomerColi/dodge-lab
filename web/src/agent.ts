@@ -15,8 +15,8 @@ export function encodeObservation(snap: Snapshot, game: Game): Float32Array {
   const obs = new Float32Array(OBS_DIM);
   const cx = snap.x, cy = snap.y;
   const moving = ch.moveLeft > 0;
-  obs[0] = (cx / cfg.width) * 2 - 1;
-  obs[1] = (cy / cfg.height) * 2 - 1;
+  obs[0] = 0; // unused: the camera follows the champion, so there are no walls
+  obs[1] = 0;
   obs[2] = snap.hp / cfg.maxHp;
   obs[3] = moving ? 1 : 0;
   obs[4] = moving ? ch.moveDx : 0;
