@@ -4,5 +4,6 @@ __pycache__/
 *.log
 runs/*
 !runs/ppo_follow/
+!runs/ppo_enemies/
 web/tools/parity_trace.json
 .DS_Store
