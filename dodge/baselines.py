@@ -2,8 +2,9 @@
 
 - RandomAgent: random actions.
 - ScriptedDodger: hand-coded rule. It looks at what it can see (with the same
-  reaction delay as the AI), tries 8 directions plus standing still for the
-  next 1.2 s, and clicks toward the safest one.
+  reaction delay as the AI), including skills that enemies are casting, tries
+  8 directions plus standing still for the next 1.2 s, and clicks toward the
+  safest one.
 """
 import math
 
@@ -25,7 +26,16 @@ def predicted_damage(snap, path, cfg):
     tick), assuming the skills it can see keep doing what they're doing."""
     dt, r = cfg.dt, cfg.champ_radius
     total = 0.0
-    for kind, x, y, dx, dy, radius, timer in snap["skills"]:
+    skills = list(snap["skills"])
+    # skills that enemies are casting right now (their aim is visible)
+    for kind, ex, ey, casting, ax, ay in snap.get("enemies", []):
+        if casting <= 0:
+            continue
+        # (only Ezreal's direction can be seen during the cast, like in the game)
+        if kind == Q:
+            d = math.hypot(ax - ex, ay - ey) or 1.0
+            skills.append((Q, ex, ey, (ax - ex) / d, (ay - ey) / d, 0.0, casting))
+    for kind, x, y, dx, dy, radius, timer in skills:
         for i, (px, py) in enumerate(path):
             t = i * dt
             if kind == Q:

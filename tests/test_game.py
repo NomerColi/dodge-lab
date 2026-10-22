@@ -9,7 +9,7 @@ from dodge.env import DodgeEnv, OBS_DIM
 
 def test_q_hits_standing_champion():
     g = Game(1)
-    g.next_cast = 1e9
+    g.enemies = []
     ch = g.champ
     g.skills.append(Skill(Q, ch.x - 600, ch.y, 1.0, 0.0))
     dmg = sum(g.step() for _ in range(15))
@@ -19,7 +19,7 @@ def test_q_hits_standing_champion():
 def test_fast_q_does_not_tunnel():
     # Q moves 100 units per tick; it must still hit a champion it passes through
     g = Game(1)
-    g.next_cast = 1e9
+    g.enemies = []
     ch = g.champ
     for offset in range(0, 100, 7):
         g.skills = [Skill(Q, ch.x - 500 - offset, ch.y, 1.0, 0.0)]
@@ -30,7 +30,7 @@ def test_fast_q_does_not_tunnel():
 
 def test_q_misses_when_far_sideways():
     g = Game(1)
-    g.next_cast = 1e9
+    g.enemies = []
     ch = g.champ
     g.skills.append(Skill(Q, ch.x - 600, ch.y + 200, 1.0, 0.0))
     assert sum(g.step() for _ in range(20)) == 0
@@ -38,7 +38,7 @@ def test_q_misses_when_far_sideways():
 
 def test_xerath_lands_after_delay():
     g = Game(1)
-    g.next_cast = 1e9
+    g.enemies = []
     ch = g.champ
     g.skills.append(Skill(XW, ch.x, ch.y, radius=160, timer=1.0))
     dmgs = [g.step() for _ in range(25)]
@@ -48,7 +48,7 @@ def test_xerath_lands_after_delay():
 
 def test_morgana_damage_over_time():
     g = Game(1)
-    g.next_cast = 1e9
+    g.enemies = []
     ch = g.champ
     g.skills.append(Skill(MW, ch.x, ch.y, radius=275, timer=5.0))
     total = sum(g.step() for _ in range(40))      # 2 seconds inside: ticks at 0, 0.5, 1.0, 1.5 s
@@ -57,7 +57,7 @@ def test_morgana_damage_over_time():
 
 def test_click_gap_and_no_walls():
     g = Game(1)
-    g.next_cast = 1e9
+    g.enemies = []
     assert g.click(1, 0, 1.0, noisy=False)
     assert not g.click(0, 1, 1.0, noisy=False)    # too soon
     for _ in range(200):
@@ -82,3 +82,20 @@ def test_env_runs():
         assert np.all(np.isfinite(obs))
         if term or trunc:
             break
+
+
+def test_enemy_casts_from_itself():
+    g = Game(5)
+    ez = g.enemies[0]
+    g.enemies = [ez]
+    ez.cooldown = 0.0
+    ez.x, ez.y = g.champ.x - 700, g.champ.y      # in range, standing still
+    ez.retarget = 99.0
+    ez.angle = math.pi
+    g.step()                                      # cast animation starts
+    assert ez.casting > 0 and not g.skills
+    for _ in range(5):
+        g.step()
+    assert len(g.skills) == 1                     # released after 0.25 s
+    q = g.skills[0]
+    assert q.kind == Q and q.dx > 0.9             # flies from Ezreal toward the champion

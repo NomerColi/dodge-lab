@@ -18,22 +18,28 @@ export const Config = {
   qLength: 120.0,
   qRange: 1200.0,
   qDamage: 20.0 + 60.0 * 1.3 + AP * 0.4, // rank 1 formulas, see dodge/game.py
-  qWindup: 0.25,
-  qMinDist: 800.0,
+  qCooldown: 5.5,
   xwRadius: 160.0,
   xwDelay: 1.0,
   xwDamage: 50.0 + AP * 0.65,
+  xwRange: 1000.0,
+  xwCooldown: 14.0,
   mwRadius: 280.0,
-  mwWindup: 0.25,
   mwDuration: 5.0,
   mwTick: 0.5,
   mwTickDamage: 9.0 + AP * 0.1,
   mwMinOffset: 200.0,
   mwMaxOffset: 650.0,
-  castRateStart: 0.5,
-  castRateGrowth: 0.004,
-  castRateMax: 2.5,
-  skillWeights: [0.5, 0.3, 0.2],
+  mwRange: 900.0,
+  mwCooldown: 12.0,
+  castTime: 0.25,
+  enemySpeed: 330.0,
+  enemyRingX: 780.0,
+  enemyRingY: 400.0,
+  qSideAngle: 0.45,
+  hasteStart: 1.0,
+  hasteGrowth: 0.002,
+  hasteMax: 3.0,
   minDuration: 0.1,
   maxDuration: 1.0,
   minClickGap: 0.1,
@@ -43,6 +49,7 @@ export const Config = {
 export type GameConfig = typeof Config;
 
 export const Q = 0, XW = 1, MW = 2;
+export const ENEMY_NAMES = ["Ezreal", "Xerath", "Morgana"]; // enemy i casts skill kind i
 
 // same as mw_ticks_now in dodge/game.py: a Morgana W deals a tick when it lands
 // and every 0.5 s after, while it lasts
@@ -65,6 +72,18 @@ export interface Skill {
   id: number;
 }
 
+export interface Enemy {
+  kind: number;
+  x: number;
+  y: number;
+  angle: number;
+  retarget: number;
+  cooldown: number;
+  casting: number;
+  aimX: number;
+  aimY: number;
+}
+
 export interface Champion {
   x: number;
   y: number;
@@ -81,6 +100,7 @@ export interface Snapshot {
   hp: number;
   time: number;
   skills: [number, number, number, number, number, number, number][];
+  enemies: [number, number, number, number, number, number][];
 }
 
 export function circleHitsRect(px: number, py: number, cx: number, cy: number, ux: number, uy: number,
@@ -104,8 +124,8 @@ export class Game {
   champ: Champion;
   skills: Skill[] = [];
   time = 0;
-  nextCast: number;
   nextId = 1;
+  enemies: Enemy[] = [];
   done = false;
   clicks = 0;
 
@@ -113,7 +133,16 @@ export class Game {
     this.cfg = cfg;
     this.rng = new Rng(seed);
     this.champ = { x: cfg.width / 2, y: cfg.height / 2, hp: cfg.maxHp, moveDx: 0, moveDy: 0, moveLeft: 0, sinceClick: 99 };
-    this.nextCast = this.castGap();
+    // one of each enemy, spread around the champion, with random first cooldowns
+    const a0 = this.rng.uniform(0, 2 * Math.PI);
+    for (const k of [Q, XW, MW]) {
+      const ang = a0 + (k * 2 * Math.PI) / 3;
+      const [ex, ey] = this.ringPoint(ang);
+      const e: Enemy = { kind: k, x: ex, y: ey, angle: ang, retarget: this.rng.uniform(1, 3), cooldown: 0, casting: 0, aimX: 0, aimY: 0 };
+      this.clampAngle(e);
+      e.cooldown = this.rng.uniform(0.2, 1.0) * this.cooldownOf(k);
+      this.enemies.push(e);
+    }
   }
 
   // ---------- clicks ----------
@@ -143,66 +172,115 @@ export class Game {
     return true;
   }
 
-  // ---------- casting ----------
-  castRate(): number {
+  // ---------- enemies ----------
+  haste(): number {
     const c = this.cfg;
-    return Math.min(c.castRateStart + c.castRateGrowth * this.time, c.castRateMax);
+    return Math.min(c.hasteStart + c.hasteGrowth * this.time, c.hasteMax);
   }
 
-  private castGap(): number {
-    return -Math.log(Math.max(1 - this.rng.random(), 1e-12)) / this.castRate();
+  private cooldownOf(kind: number): number {
+    const c = this.cfg;
+    return [c.qCooldown, c.xwCooldown, c.mwCooldown][kind] / this.haste();
   }
 
-  private pickKind(): number {
-    const r = this.rng.random();
-    let acc = 0;
-    const w = this.cfg.skillWeights;
-    for (let k = 0; k < w.length; k++) {
-      acc += w[k];
-      if (r < acc) return k;
+  private rangeOf(kind: number): number {
+    const c = this.cfg;
+    return [c.qRange, c.xwRange, c.mwRange][kind];
+  }
+
+  private clampAngle(e: Enemy) {
+    // Ezreal pokes from long range, so he stays to the left or right of the champion
+    if (e.kind !== Q) return;
+    const side = Math.cos(e.angle) >= 0 ? 0 : Math.PI;
+    const dev = Math.atan2(Math.sin(e.angle - side), Math.cos(e.angle - side));
+    e.angle = side + Math.min(Math.max(dev, -this.cfg.qSideAngle), this.cfg.qSideAngle);
+  }
+
+  private ringPoint(angle: number): [number, number] {
+    const c = this.cfg, ch = this.champ;
+    return [ch.x + c.enemyRingX * Math.cos(angle), ch.y + c.enemyRingY * Math.sin(angle)];
+  }
+
+  private moveEnemy(e: Enemy) {
+    const c = this.cfg, dt = c.dt, rng = this.rng;
+    e.retarget -= dt;
+    if (e.retarget <= 0) {
+      e.angle += rng.uniform(-0.8, 0.8);
+      e.retarget = rng.uniform(1, 3);
+      this.clampAngle(e);
     }
-    return w.length - 1;
+    if (e.casting > 0) return; // champions can't walk while casting
+    const [tx, ty] = this.ringPoint(e.angle);
+    const dx = tx - e.x, dy = ty - e.y;
+    const d = Math.hypot(dx, dy);
+    const step = c.enemySpeed * dt;
+    if (d <= step) { e.x = tx; e.y = ty; }
+    else { e.x += (dx / d) * step; e.y += (dy / d) * step; }
   }
 
-  cast(kind?: number): Skill {
+  private startCast(e: Enemy) {
     const c = this.cfg, ch = this.champ, rng = this.rng;
-    if (kind === undefined) kind = this.pickKind();
-    let s: Skill;
-    if (kind === Q) {
-      // from the edge of the screen, which follows the champion
-      let sx = 0, sy = 0;
-      const hw = c.width / 2, hh = c.height / 2;
-      for (let i = 0; i < 10; i++) {
-        const side = rng.randint(0, 3);
-        if (side === 0) { sx = ch.x + rng.uniform(-hw, hw); sy = ch.y - hh; }
-        else if (side === 1) { sx = ch.x + rng.uniform(-hw, hw); sy = ch.y + hh; }
-        else if (side === 2) { sx = ch.x - hw; sy = ch.y + rng.uniform(-hh, hh); }
-        else { sx = ch.x + hw; sy = ch.y + rng.uniform(-hh, hh); }
-        if (Math.hypot(ch.x - sx, ch.y - sy) >= c.qMinDist) break;
-      }
-      const dist = Math.hypot(ch.x - sx, ch.y - sy);
-      const lead = rng.uniform(0, 1) * (c.qWindup + dist / c.qSpeed);
-      const vx = ch.moveLeft > 0 ? ch.moveDx * c.moveSpeed : 0;
-      const vy = ch.moveLeft > 0 ? ch.moveDy * c.moveSpeed : 0;
-      const tx = ch.x + vx * lead + rng.normal(0, 40);
-      const ty = ch.y + vy * lead + rng.normal(0, 40);
-      const d = Math.hypot(tx - sx, ty - sy) || 1;
-      s = makeSkill(Q, sx, sy, (tx - sx) / d, (ty - sy) / d, 0, c.qWindup);
-    } else if (kind === XW) {
+    const vx = ch.moveLeft > 0 ? ch.moveDx * c.moveSpeed : 0;
+    const vy = ch.moveLeft > 0 ? ch.moveDy * c.moveSpeed : 0;
+    let tx: number, ty: number;
+    if (e.kind === Q) {
+      const dist = Math.hypot(ch.x - e.x, ch.y - e.y);
+      const lead = rng.uniform(0, 1) * (c.castTime + dist / c.qSpeed);
+      tx = ch.x + vx * lead + rng.normal(0, 40);
+      ty = ch.y + vy * lead + rng.normal(0, 40);
+    } else if (e.kind === XW) {
       const lead = rng.uniform(0, 0.6);
-      const vx = ch.moveLeft > 0 ? ch.moveDx * c.moveSpeed : 0;
-      const vy = ch.moveLeft > 0 ? ch.moveDy * c.moveSpeed : 0;
-      const x = ch.x + vx * lead + rng.normal(0, 80);
-      const y = ch.y + vy * lead + rng.normal(0, 80);
-      s = makeSkill(XW, x, y, 0, 0, c.xwRadius, c.xwDelay);
+      tx = ch.x + vx * lead + rng.normal(0, 80);
+      ty = ch.y + vy * lead + rng.normal(0, 80);
     } else {
       const ang = rng.uniform(0, 2 * Math.PI);
       const off = rng.uniform(c.mwMinOffset, c.mwMaxOffset);
-      s = makeSkill(MW, ch.x + Math.cos(ang) * off, ch.y + Math.sin(ang) * off, 0, 0, c.mwRadius, c.mwWindup + c.mwDuration);
+      tx = ch.x + Math.cos(ang) * off;
+      ty = ch.y + Math.sin(ang) * off;
+    }
+    if (e.kind !== Q) {
+      // a ground target can't be farther than the skill's range
+      const d = Math.hypot(tx - e.x, ty - e.y);
+      const rmax = this.rangeOf(e.kind);
+      if (d > rmax) { tx = e.x + ((tx - e.x) / d) * rmax; ty = e.y + ((ty - e.y) / d) * rmax; }
+    }
+    e.aimX = tx;
+    e.aimY = ty;
+    e.casting = c.castTime;
+    e.cooldown = this.cooldownOf(e.kind);
+  }
+
+  private release(e: Enemy): Skill {
+    const c = this.cfg;
+    let s: Skill;
+    if (e.kind === Q) {
+      const d = Math.hypot(e.aimX - e.x, e.aimY - e.y) || 1;
+      s = makeSkill(Q, e.x, e.y, (e.aimX - e.x) / d, (e.aimY - e.y) / d);
+    } else if (e.kind === XW) {
+      s = makeSkill(XW, e.aimX, e.aimY, 0, 0, c.xwRadius, c.xwDelay);
+    } else {
+      s = makeSkill(MW, e.aimX, e.aimY, 0, 0, c.mwRadius, c.mwDuration);
     }
     s.id = this.nextId++;
     this.skills.push(s);
     return s;
+  }
+
+  private updateEnemies() {
+    const dt = this.cfg.dt, ch = this.champ;
+    for (const e of this.enemies) {
+      this.moveEnemy(e);
+      if (e.casting > 0) {
+        e.casting -= dt;
+        if (e.casting <= 1e-9) {
+          e.casting = 0;
+          this.release(e);
+        }
+      } else {
+        e.cooldown -= dt;
+        if (e.cooldown <= 0 && Math.hypot(ch.x - e.x, ch.y - e.y) <= this.rangeOf(e.kind)) this.startCast(e);
+      }
+    }
   }
 
   // ---------- one tick ----------
@@ -221,10 +299,6 @@ export class Game {
     let damage = 0;
     for (const s of this.skills) {
       if (s.kind === Q) {
-        if (s.timer > 1e-9) {
-          s.timer -= dt;
-          continue;
-        }
         const step = c.qSpeed * dt;
         const halfLen = c.qLength / 2 + step / 2;
         const mx = s.x + (s.dx * step) / 2, my = s.y + (s.dy * step) / 2;
@@ -253,11 +327,8 @@ export class Game {
     ch.hp -= damage;
     this.time += dt;
 
-    this.nextCast -= dt;
-    while (this.nextCast <= 0) {
-      this.cast();
-      this.nextCast += this.castGap();
-    }
+    // enemies walk, cast, and release skills
+    this.updateEnemies();
 
     if (ch.hp <= 0 || this.time >= c.maxTime - 1e-9) this.done = true;
     return damage;
@@ -268,6 +339,7 @@ export class Game {
     return {
       x: ch.x, y: ch.y, hp: ch.hp, time: this.time,
       skills: this.skills.map((s) => [s.kind, s.x, s.y, s.dx, s.dy, s.radius, s.timer]),
+      enemies: this.enemies.map((e) => [e.kind, e.x, e.y, e.casting, e.aimX, e.aimY]),
     };
   }
 }

@@ -72,14 +72,18 @@ npm run test:api                   # accounts + leaderboard tests
 - The view is 1800 x 1000 (about League's default camera) and follows the champion, like a locked
   camera, so there are no walls. The champion (Teemo) has radius 65, speed 370 and 615 HP.
   Skill damage uses each skill's rank 1 formula with one shared AP value, AP = 100, tuned so the
-  hand-coded dodger lasts about a minute (61 s mean over 100 games).
-- Ezreal Q (League wiki values): 0.25 s windup, then a 120-wide rectangle flying at 2000 units/s for 1200 units,
-  from the edge of the screen. 138 damage (20 + 60 AD x 1.3 + AP x 0.4).
-- Xerath W: circle of radius 160 that lands 1.0 s after it appears (easier than the real 275 / ~0.78 s).
-  115 damage (50 + AP x 0.65).
-- Morgana W (League wiki values): 0.25 s cast, then a circle of radius 280 for 5 s that deals damage when it
+  hand-coded dodger lasts about a minute (58 s mean over 60 games).
+- Three enemy champions, Ezreal, Xerath and Morgana, walk around near the edge of the screen (Ezreal
+  stays to the left or right, at long range). Each skill has a visible 0.25 s cast animation and
+  comes out of its caster. Cooldowns start at the real rank 1 values (Q 5.5 s, Xerath W 14 s,
+  Morgana W 12 s) and get shorter over time (divided by 1 + 0.002 x seconds survived).
+- Ezreal Q (League wiki values): a 120-wide rectangle flying at 2000 units/s for 1200 units.
+  138 damage (20 + 60 AD x 1.3 + AP x 0.4).
+- Xerath W (range 1000): circle of radius 160 that lands 1.0 s after it appears (easier than the
+  real 275 / ~0.78 s). 115 damage (50 + AP x 0.65).
+- Morgana W (range 900, League wiki values): a circle of radius 280 for 5 s that deals damage when it
   lands and every 0.5 s after: 19 per tick (9 + AP x 0.1), up to double at low health.
-- Casts per second start at 0.5 and grow by 0.004 per second (max 2.5). Games end at 0 HP or 120 s.
+- Games end at 0 HP or 120 s.
 
 ## Human-like limits (the AI and the player get the same rules)
 
@@ -90,6 +94,9 @@ npm run test:api                   # accounts + leaderboard tests
   like a player re-clicking.
 
 ## Results so far
+
+These are from an older version of the game (no enemy champions, 100 HP, older damage values).
+The AI needs retraining on the current version.
 
 | Agent | Mean survival (50 games) | Best | Clicks/min |
 |---|---|---|---|

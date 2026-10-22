@@ -22,7 +22,8 @@ import numpy as np
 from .game import Game, Config, Q, XW, MW
 
 MAX_SKILLS = 16          # projectile slots in the observation
-SELF_DIM = 9
+ENEMY_DIM = 6            # per enemy champion: position, casting, aim direction
+SELF_DIM = 9 + 3 * ENEMY_DIM
 SKILL_DIM = 13
 OBS_DIM = SELF_DIM + MAX_SKILLS * SKILL_DIM
 
@@ -33,7 +34,7 @@ def duration_from_action(a, cfg):
 
 def encode_observation(snap, champ, can_click, cfg):
     """Turn a (possibly delayed) snapshot into a flat vector.
-    Layout: [self features (9)] + [16 skill slots x 13 features]."""
+    Layout: [self (9) + 3 enemies x 6] + [16 skill slots x 13 features]."""
     obs = np.zeros(OBS_DIM, dtype=np.float32)
     cx, cy = snap["x"], snap["y"]
     obs[0] = 0.0                                   # unused: the camera follows the champion,
@@ -45,6 +46,22 @@ def encode_observation(snap, champ, can_click, cfg):
     obs[6] = champ.move_left / cfg.max_duration
     obs[7] = min(champ.since_click, 0.5) / 0.5
     obs[8] = 1.0 if can_click else 0.0
+
+    # enemy champions (always Ezreal, Xerath, Morgana in that order): where they
+    # are, whether they are in their cast animation, and for Ezreal which way he
+    # is facing (the Q's direction). Ground-targeted Ws only show where they land
+    # once the cast ends, same as in the web game.
+    for kind, x, y, casting, ax, ay in snap["enemies"]:
+        o = 9 + kind * ENEMY_DIM
+        obs[o] = (x - cx) / 1000.0
+        obs[o + 1] = (y - cy) / 1000.0
+        if casting > 0:
+            d = math.hypot(ax - x, ay - y) or 1.0
+            obs[o + 2] = 1.0
+            obs[o + 3] = casting / cfg.cast_time
+            if kind == Q:
+                obs[o + 4] = (ax - x) / d
+                obs[o + 5] = (ay - y) / d
 
     # nearest skills first
     def edge_dist(s):
@@ -64,7 +81,7 @@ def encode_observation(snap, champ, can_click, cfg):
         obs[o + 6] = dx                            # facing direction (Q)
         obs[o + 7] = dy
         obs[o + 8] = radius / 300.0
-        obs[o + 9] = timer / cfg.mw_duration if kind == MW else timer   # windup / time to land / time left
+        obs[o + 9] = timer / cfg.mw_duration if kind == MW else timer   # time to land / time left
         obs[o + 10] = (edge_dist(s) - cfg.champ_radius) / 1000.0   # gap to the hitbox
         if kind == Q:
             # where the Q's line passes relative to the champion, which a player

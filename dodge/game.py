@@ -6,6 +6,10 @@ The web game renders this in 3D, but uses the same rules.
 
 The champion is controlled by "clicks": a click sets a move direction and a
 move duration, like right-clicking a point in League (distance = speed * time).
+
+The skills come from three enemy champions (Ezreal, Xerath, Morgana) that walk
+around near the edge of the screen. Each one has a 0.25 s cast animation that
+the player can see, then its skill comes out from the caster.
 """
 import math
 from dataclasses import dataclass, field
@@ -34,28 +38,35 @@ class Config:
     q_speed: float = 2000.0
     q_width: float = 120.0
     q_length: float = 120.0
-    q_range: float = 1200.0           # League wiki values: range 1200, width 120, speed 2000, cast 0.25 s
+    q_range: float = 1200.0           # League wiki values: range 1200, width 120, speed 2000
     q_damage: float = 20.0 + 60.0 * 1.3 + AP * 0.4   # base + Ezreal's level 1 AD x 1.3 + AP x 0.4
-    q_windup: float = 0.25           # cast animation before the missile flies
-    q_min_dist: float = 800.0        # Q is cast from at least this far away
+    q_cooldown: float = 5.5          # rank 1 cooldowns (seconds), shortened over time by `haste`
     # Xerath W: delayed circle with a warning, middle damage
     xw_radius: float = 160.0
-    xw_delay: float = 1.0
+    xw_delay: float = 1.0            # from the warning circle appearing to the hit
     xw_damage: float = 50.0 + AP * 0.65              # base + AP x 0.65
+    xw_range: float = 1000.0
+    xw_cooldown: float = 14.0
     # Morgana W: circle that deals damage over time, lowest damage
-    # (League wiki: 0.25 s cast, radius 280, 5 s, damage on landing and every 0.5 s)
+    # (League wiki: radius 280, 5 s, damage on landing and every 0.5 s)
     mw_radius: float = 280.0
-    mw_windup: float = 0.25
     mw_duration: float = 5.0
     mw_tick: float = 0.5
     mw_tick_damage: float = 9.0 + AP * 0.1            # per tick: base + AP x 0.1 (up to 2x at low health)
     mw_min_offset: float = 200.0     # Morgana W lands this far from the champion...
     mw_max_offset: float = 650.0     # ...up to this far (sometimes on top of it)
-    # difficulty: casts per second grows over time
-    cast_rate_start: float = 0.5
-    cast_rate_growth: float = 0.004  # extra casts per second, per second survived
-    cast_rate_max: float = 2.5
-    skill_weights: tuple = (0.5, 0.3, 0.2)   # Q, Xerath W, Morgana W
+    mw_range: float = 900.0
+    mw_cooldown: float = 12.0
+    # enemy champions
+    cast_time: float = 0.25          # cast animation of every skill (League wiki)
+    enemy_speed: float = 330.0
+    enemy_ring_x: float = 780.0      # enemies stay on this ellipse around the champion,
+    enemy_ring_y: float = 400.0      # just inside the edge of the 1800 x 1000 screen
+    q_side_angle: float = 0.45       # Ezreal stays within this angle (rad) of straight left/right
+    # difficulty: cooldowns are divided by `haste`, which grows over time
+    haste_start: float = 1.0          # real rank 1 cooldowns at the start
+    haste_growth: float = 0.002      # per second survived (tuned so a game lasts about a minute)
+    haste_max: float = 3.0
     # click limits (human-like)
     min_duration: float = 0.1
     max_duration: float = 1.0
@@ -65,6 +76,7 @@ class Config:
 
 
 Q, XW, MW = 0, 1, 2
+ENEMY_NAMES = ("Ezreal", "Xerath", "Morgana")   # enemy i casts skill kind i
 
 
 def mw_ticks_now(timer, cfg):
@@ -85,10 +97,23 @@ class Skill:
     dx: float = 0.0          # direction (Q only)
     dy: float = 0.0
     radius: float = 0.0      # circles (W skills)
-    timer: float = 0.0       # Q: windup left; Xerath W: time until it lands; Morgana W: time left (incl. windup)
+    timer: float = 0.0       # Xerath W: time until it lands; Morgana W: time left
     traveled: float = 0.0    # Q only
     alive: bool = True
     id: int = 0
+
+
+@dataclass
+class Enemy:
+    kind: int                # which skill it casts (Q, XW or MW)
+    x: float
+    y: float
+    angle: float             # where on the ring around the champion it wants to stand
+    retarget: float = 0.0    # time until it picks a new spot
+    cooldown: float = 0.0
+    casting: float = 0.0     # cast animation time left (0 = not casting)
+    aim_x: float = 0.0       # where the skill will go (fixed when the cast starts)
+    aim_y: float = 0.0
 
 
 @dataclass
@@ -122,8 +147,17 @@ class Game:
         self.champ = Champion(c.width / 2, c.height / 2, c.max_hp)
         self.skills = []
         self.time = 0.0
-        self.next_cast = self._cast_gap()
         self.next_id = 1
+        # one of each enemy, spread around the champion, with random first cooldowns
+        self.enemies = []
+        a0 = self.rng.uniform(0.0, 2 * math.pi)
+        for k in (Q, XW, MW):
+            ang = a0 + k * 2 * math.pi / 3
+            ex, ey = self._ring_point(ang)
+            e = Enemy(k, ex, ey, ang, retarget=self.rng.uniform(1.0, 3.0))
+            self._clamp_angle(e)
+            e.cooldown = self.rng.uniform(0.2, 1.0) * self._cooldown(k)
+            self.enemies.append(e)
         self.done = False
         self.clicks = 0
 
@@ -152,68 +186,109 @@ class Game:
         self.clicks += 1
         return True
 
-    # ---------- casting ----------
-    def cast_rate(self):
+    # ---------- enemies ----------
+    def haste(self):
         c = self.cfg
-        return min(c.cast_rate_start + c.cast_rate_growth * self.time, c.cast_rate_max)
+        return min(c.haste_start + c.haste_growth * self.time, c.haste_max)
 
-    def _cast_gap(self):
-        # exponential waiting time between casts
-        return -math.log(max(1.0 - self.rng.random(), 1e-12)) / self.cast_rate()
+    def _cooldown(self, kind):
+        c = self.cfg
+        return (c.q_cooldown, c.xw_cooldown, c.mw_cooldown)[kind] / self.haste()
 
-    def _pick_kind(self):
-        r, acc = self.rng.random(), 0.0
-        for k, w in enumerate(self.cfg.skill_weights):
-            acc += w
-            if r < acc:
-                return k
-        return len(self.cfg.skill_weights) - 1
+    def _range(self, kind):
+        c = self.cfg
+        return (c.q_range, c.xw_range, c.mw_range)[kind]
 
-    def cast(self, kind=None):
+    def _clamp_angle(self, e):
+        # Ezreal pokes from long range, so he stays to the left or right of the
+        # champion (the screen is wider than it is tall)
+        if e.kind != Q:
+            return
+        side = 0.0 if math.cos(e.angle) >= 0 else math.pi
+        dev = math.atan2(math.sin(e.angle - side), math.cos(e.angle - side))
+        e.angle = side + min(max(dev, -self.cfg.q_side_angle), self.cfg.q_side_angle)
+
+    def _ring_point(self, angle):
+        c, ch = self.cfg, self.champ
+        return ch.x + c.enemy_ring_x * math.cos(angle), ch.y + c.enemy_ring_y * math.sin(angle)
+
+    def _move_enemy(self, e):
+        c, dt, rng = self.cfg, self.cfg.dt, self.rng
+        e.retarget -= dt
+        if e.retarget <= 0:
+            e.angle += rng.uniform(-0.8, 0.8)
+            e.retarget = rng.uniform(1.0, 3.0)
+            self._clamp_angle(e)
+        if e.casting > 0:               # champions can't walk while casting
+            return
+        tx, ty = self._ring_point(e.angle)
+        dx, dy = tx - e.x, ty - e.y
+        d = math.hypot(dx, dy)
+        step = c.enemy_speed * dt
+        if d <= step:
+            e.x, e.y = tx, ty
+        else:
+            e.x += dx / d * step
+            e.y += dy / d * step
+
+    def _start_cast(self, e):
+        """Pick the target when the cast starts, like a real player would."""
         c, ch, rng = self.cfg, self.champ, self.rng
-        kind = self._pick_kind() if kind is None else kind
-        if kind == Q:
-            # fired from a random point on the edge of the screen (which follows
-            # the champion) toward the champion, aimed at where it is going
-            hw, hh = c.width / 2, c.height / 2
-            for _ in range(10):
-                side = rng.randint(0, 3)
-                if side == 0:
-                    sx, sy = ch.x + rng.uniform(-hw, hw), ch.y - hh
-                elif side == 1:
-                    sx, sy = ch.x + rng.uniform(-hw, hw), ch.y + hh
-                elif side == 2:
-                    sx, sy = ch.x - hw, ch.y + rng.uniform(-hh, hh)
-                else:
-                    sx, sy = ch.x + hw, ch.y + rng.uniform(-hh, hh)
-                if math.hypot(ch.x - sx, ch.y - sy) >= c.q_min_dist:
-                    break
-            dist = math.hypot(ch.x - sx, ch.y - sy)
-            lead = rng.uniform(0.0, 1.0) * (c.q_windup + dist / c.q_speed)
-            vx = ch.move_dx * c.move_speed if ch.move_left > 0 else 0.0
-            vy = ch.move_dy * c.move_speed if ch.move_left > 0 else 0.0
+        vx = ch.move_dx * c.move_speed if ch.move_left > 0 else 0.0
+        vy = ch.move_dy * c.move_speed if ch.move_left > 0 else 0.0
+        if e.kind == Q:
+            # aimed at where the champion is going, with a random amount of lead
+            dist = math.hypot(ch.x - e.x, ch.y - e.y)
+            lead = rng.uniform(0.0, 1.0) * (c.cast_time + dist / c.q_speed)
             tx = ch.x + vx * lead + rng.normal(0.0, 40.0)
             ty = ch.y + vy * lead + rng.normal(0.0, 40.0)
-            d = math.hypot(tx - sx, ty - sy) or 1.0
-            s = Skill(Q, sx, sy, (tx - sx) / d, (ty - sy) / d, timer=c.q_windup)
-        elif kind == XW:
-            # lands near the champion (or where it is heading) after a delay
+        elif e.kind == XW:
+            # lands near the champion (or where it is heading)
             lead = rng.uniform(0.0, 0.6)
-            vx = ch.move_dx * c.move_speed if ch.move_left > 0 else 0.0
-            vy = ch.move_dy * c.move_speed if ch.move_left > 0 else 0.0
-            s = Skill(XW, ch.x + vx * lead + rng.normal(0.0, 80.0),
-                      ch.y + vy * lead + rng.normal(0.0, 80.0),
-                      radius=c.xw_radius, timer=c.xw_delay)
+            tx = ch.x + vx * lead + rng.normal(0.0, 80.0)
+            ty = ch.y + vy * lead + rng.normal(0.0, 80.0)
         else:
-            # appears instantly, usually next to the champion, sometimes on it
+            # usually next to the champion, sometimes on it
             ang = rng.uniform(0.0, 2 * math.pi)
             off = rng.uniform(c.mw_min_offset, c.mw_max_offset)
-            s = Skill(MW, ch.x + math.cos(ang) * off, ch.y + math.sin(ang) * off,
-                      radius=c.mw_radius, timer=c.mw_windup + c.mw_duration)
+            tx, ty = ch.x + math.cos(ang) * off, ch.y + math.sin(ang) * off
+        if e.kind != Q:
+            # a ground target can't be farther than the skill's range
+            d = math.hypot(tx - e.x, ty - e.y)
+            rng_max = self._range(e.kind)
+            if d > rng_max:
+                tx, ty = e.x + (tx - e.x) / d * rng_max, e.y + (ty - e.y) / d * rng_max
+        e.aim_x, e.aim_y = tx, ty
+        e.casting = c.cast_time
+        e.cooldown = self._cooldown(e.kind)
+
+    def _release(self, e):
+        c = self.cfg
+        if e.kind == Q:
+            d = math.hypot(e.aim_x - e.x, e.aim_y - e.y) or 1.0
+            s = Skill(Q, e.x, e.y, (e.aim_x - e.x) / d, (e.aim_y - e.y) / d)
+        elif e.kind == XW:
+            s = Skill(XW, e.aim_x, e.aim_y, radius=c.xw_radius, timer=c.xw_delay)
+        else:
+            s = Skill(MW, e.aim_x, e.aim_y, radius=c.mw_radius, timer=c.mw_duration)
         s.id = self.next_id
         self.next_id += 1
         self.skills.append(s)
         return s
+
+    def _update_enemies(self):
+        dt, ch = self.cfg.dt, self.champ
+        for e in self.enemies:
+            self._move_enemy(e)
+            if e.casting > 0:
+                e.casting -= dt
+                if e.casting <= 1e-9:
+                    e.casting = 0.0
+                    self._release(e)
+            else:
+                e.cooldown -= dt
+                if e.cooldown <= 0 and math.hypot(ch.x - e.x, ch.y - e.y) <= self._range(e.kind):
+                    self._start_cast(e)
 
     # ---------- one tick ----------
     def step(self):
@@ -234,9 +309,6 @@ class Game:
         damage = 0.0
         for s in self.skills:
             if s.kind == Q:
-                if s.timer > 1e-9:          # still winding up (visible, not moving)
-                    s.timer -= dt
-                    continue
                 step = c.q_speed * dt
                 # swept rectangle covers everything the missile passed this tick
                 half_len = c.q_length / 2 + step / 2
@@ -267,11 +339,8 @@ class Game:
         ch.hp -= damage
         self.time += dt
 
-        # new casts (difficulty grows with time)
-        self.next_cast -= dt
-        while self.next_cast <= 0:
-            self.cast()
-            self.next_cast += self._cast_gap()
+        # enemies walk, cast, and release skills
+        self._update_enemies()
 
         if ch.hp <= 0 or self.time >= c.max_time - 1e-9:
             self.done = True
@@ -284,4 +353,5 @@ class Game:
         return {
             "x": ch.x, "y": ch.y, "hp": ch.hp, "time": self.time,
             "skills": [(s.kind, s.x, s.y, s.dx, s.dy, s.radius, s.timer) for s in self.skills],
+            "enemies": [(e.kind, e.x, e.y, e.casting, e.aim_x, e.aim_y) for e in self.enemies],
         }

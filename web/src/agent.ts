@@ -2,7 +2,8 @@
 import { Config, Game, Q, MW, type Snapshot } from "./game";
 
 export const MAX_SKILLS = 16;
-export const SELF_DIM = 9;
+export const ENEMY_DIM = 6; // per enemy champion: position, casting, aim direction
+export const SELF_DIM = 9 + 3 * ENEMY_DIM;
 export const SKILL_DIM = 13;
 export const OBS_DIM = SELF_DIM + MAX_SKILLS * SKILL_DIM;
 
@@ -24,6 +25,22 @@ export function encodeObservation(snap: Snapshot, game: Game): Float32Array {
   obs[6] = ch.moveLeft / cfg.maxDuration;
   obs[7] = Math.min(ch.sinceClick, 0.5) / 0.5;
   obs[8] = game.canClick() ? 1 : 0;
+
+  // enemy champions (always Ezreal, Xerath, Morgana in that order)
+  for (const [kind, x, y, casting, ax, ay] of snap.enemies) {
+    const o = 9 + kind * ENEMY_DIM;
+    obs[o] = (x - cx) / 1000;
+    obs[o + 1] = (y - cy) / 1000;
+    if (casting > 0) {
+      const d = Math.hypot(ax - x, ay - y) || 1;
+      obs[o + 2] = 1;
+      obs[o + 3] = casting / cfg.castTime;
+      if (kind === Q) {
+        obs[o + 4] = (ax - x) / d;
+        obs[o + 5] = (ay - y) / d;
+      }
+    }
+  }
 
   const edgeDist = (s: Snapshot["skills"][number]) => {
     const [kind, x, y, , , radius] = s;

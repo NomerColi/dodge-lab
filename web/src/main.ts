@@ -2,7 +2,7 @@
 // camera), lets a person play, and runs the trained AI in the browser.
 import * as THREE from "three";
 import * as ort from "onnxruntime-web/wasm";
-import { Config, Game, Q, XW, MW, type Skill } from "./game";
+import { Config, Game, Q, XW, MW, ENEMY_NAMES, type Skill } from "./game";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 
 const W = Config.width, H = Config.height;
@@ -86,6 +86,59 @@ marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
 scene.add(marker);
 
+// enemy champions: body, name tag, and a glowing ring while casting. Ezreal also
+// shows the direction he is casting (in League you read it from his animation);
+// the Ws only show where they land once the cast ends.
+const ENEMY_COLORS = [0xffc94d, 0x6aa8ff, 0xb06cff];
+
+function nameTag(text: string, color: number) {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext("2d")!;
+  ctx.font = "bold 36px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = "rgba(0,0,0,0.7)";
+  ctx.strokeText(text, 128, 44);
+  ctx.fillStyle = "#" + color.toString(16).padStart(6, "0");
+  ctx.fillText(text, 128, 44);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sprite.scale.set(160, 40, 1);
+  sprite.position.y = 200;
+  return sprite;
+}
+
+const enemyMeshes = ENEMY_NAMES.map((name, k) => {
+  const g = new THREE.Group();
+  const color = ENEMY_COLORS[k];
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(36, 44, 120, 20),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+  body.position.y = 60;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(30, 20, 14),
+    new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.4 }));
+  head.position.y = 145;
+  const foot = new THREE.Mesh(new THREE.RingGeometry(58, 65, 40),
+    new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.8 }));
+  foot.rotation.x = -Math.PI / 2;
+  foot.position.y = 2;
+  const cast = new THREE.Mesh(new THREE.RingGeometry(70, 95, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+  cast.rotation.x = -Math.PI / 2;
+  cast.position.y = 3;
+  cast.name = "cast";
+  const aim = new THREE.Mesh(new THREE.PlaneGeometry(1, 14),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
+  aim.rotation.x = -Math.PI / 2;
+  aim.name = "aim";
+  const turn = new THREE.Group(); // rotates the aim line on the ground
+  turn.name = "turn";
+  turn.add(aim);
+  g.add(body, head, foot, cast, turn, nameTag(name, color));
+  g.visible = false;
+  scene.add(g);
+  return g;
+});
+
 // one mesh group per skill, reused by id
 const skillMeshes = new Map<number, THREE.Object3D>();
 
@@ -152,8 +205,10 @@ const aiStatus = $("ai-status");
 aiBtn.disabled = true;
 aiStatus.textContent = "Loading the AI model...";
 ort.InferenceSession.create("policy.onnx")
+  // a test run catches a model trained on an older version of the game
+  .then((s) => s.run({ obs: new ort.Tensor("float32", new Float32Array(OBS_DIM), [1, OBS_DIM]) }).then(() => s))
   .then((s) => { session = s; aiBtn.disabled = false; aiStatus.textContent = ""; })
-  .catch((e) => { aiStatus.textContent = "Couldn't load policy.onnx (" + e.message + ")"; });
+  .catch(() => { aiStatus.textContent = "The AI hasn't been trained on this version of the game yet."; });
 
 async function aiAction(g: Game): Promise<Float32Array> {
   const obs = encodeObservation(view.get(), g);
@@ -302,6 +357,25 @@ function draw(alpha: number) {
           // faint while it is being cast, then solid, fading in the last half of its time
           (disk.material as THREE.MeshBasicMaterial).opacity = s.timer > Config.mwDuration ? 0.1 : 0.2 + 0.2 * Math.min(s.timer / Config.mwDuration * 2, 1);
         }
+      }
+    }
+    for (const e of game.enemies) {
+      const m = enemyMeshes[e.kind];
+      m.visible = true;
+      m.position.copy(toWorld(e.x, e.y));
+      const casting = e.casting > 0;
+      const cast = m.getObjectByName("cast")!;
+      const turn = m.getObjectByName("turn")!;
+      cast.visible = casting;
+      turn.visible = casting && e.kind === Q;
+      if (casting) cast.scale.setScalar(1 + 0.3 * (1 - e.casting / Config.castTime));
+      if (casting && e.kind === Q) {
+        const dx = e.aimX - e.x, dy = e.aimY - e.y;
+        const len = Config.qRange;
+        turn.rotation.y = -Math.atan2(dy, dx);
+        const aim = turn.getObjectByName("aim")!;
+        aim.scale.x = len;
+        aim.position.set(len / 2, 3, 0);
       }
     }
     for (const [id, m] of skillMeshes) {
