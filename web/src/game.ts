@@ -5,6 +5,43 @@ import { Rng } from "./rng";
 // Ability power shared by all three casters (same as AP in dodge/game.py)
 export const AP = 100.0;
 
+// Enemy level-up (same as dodge/game.py): each enemy maxes its skill first, so it
+// reaches rank 1/2/3/4/5 at champion level 1/4/5/7/9.
+export const RANK_LEVELS = [1, 4, 5, 7, 9];
+export const MAX_LEVEL = 18;
+const Q_BASE = [20.0, 45.0, 70.0, 95.0, 120.0];
+const Q_COOLDOWNS = [5.5, 5.25, 5.0, 4.75, 4.5];
+const EZREAL_AD: [number, number] = [60.0, 3.75];
+const XW_BASE = [50.0, 85.0, 120.0, 155.0, 190.0];
+const XW_COOLDOWNS = [14.0, 13.0, 12.0, 11.0, 10.0];
+const MW_BASE = [9.0, 15.5, 22.0, 28.5, 35.0];
+const MW_COOLDOWNS = [12.0, 12.0, 12.0, 12.0, 12.0];
+
+export function enemyLevel(t: number, interval: number): number {
+  return Math.min(1 + Math.trunc(t / interval + 1e-9), MAX_LEVEL);
+}
+
+export function skillRank(level: number): number {
+  return RANK_LEVELS.filter((lv) => level >= lv).length;
+}
+
+export function statAtLevel(base: number, growth: number, level: number): number {
+  const n = level - 1;
+  return base + growth * n * (0.7025 + 0.0175 * n);
+}
+
+// damage of one hit (one tick for Morgana W, before the missing-health bonus)
+export function skillDamage(kind: number, level: number): number {
+  const i = skillRank(level) - 1;
+  if (kind === 0) return Q_BASE[i] + statAtLevel(EZREAL_AD[0], EZREAL_AD[1], level) * 1.3 + AP * 0.4;
+  if (kind === 1) return XW_BASE[i] + AP * 0.65;
+  return MW_BASE[i] + AP * 0.1;
+}
+
+export function skillCooldown(kind: number, level: number): number {
+  return [Q_COOLDOWNS, XW_COOLDOWNS, MW_COOLDOWNS][kind][skillRank(level) - 1];
+}
+
 export const Config = {
   dt: 0.05,
   maxTime: 120.0,
@@ -38,8 +75,9 @@ export const Config = {
   enemyRingY: 400.0,
   qSideAngle: 0.45,
   hasteStart: 1.0,
-  hasteGrowth: 0.002,
+  hasteGrowth: 0.0, // off: enemy levels make the game harder over time instead
   hasteMax: 3.0,
+  levelInterval: 12.0,
   minDuration: 0.1,
   maxDuration: 1.0,
   minClickGap: 0.1,
@@ -178,9 +216,12 @@ export class Game {
     return Math.min(c.hasteStart + c.hasteGrowth * this.time, c.hasteMax);
   }
 
+  level(): number {
+    return enemyLevel(this.time, this.cfg.levelInterval);
+  }
+
   private cooldownOf(kind: number): number {
-    const c = this.cfg;
-    return [c.qCooldown, c.xwCooldown, c.mwCooldown][kind] / this.haste();
+    return skillCooldown(kind, this.level()) / this.haste();
   }
 
   private rangeOf(kind: number): number {
@@ -297,13 +338,14 @@ export class Game {
     ch.sinceClick += dt;
 
     let damage = 0;
+    const lv = this.level();
     for (const s of this.skills) {
       if (s.kind === Q) {
         const step = c.qSpeed * dt;
         const halfLen = c.qLength / 2 + step / 2;
         const mx = s.x + (s.dx * step) / 2, my = s.y + (s.dy * step) / 2;
         if (circleHitsRect(ch.x, ch.y, mx, my, s.dx, s.dy, halfLen, c.qWidth / 2, r)) {
-          damage += c.qDamage;
+          damage += skillDamage(Q, lv);
           s.alive = false;
         }
         s.x += s.dx * step;
@@ -313,11 +355,11 @@ export class Game {
       } else if (s.kind === XW) {
         s.timer -= dt;
         if (s.timer <= 1e-9) {
-          if (Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += c.xwDamage;
+          if (Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += skillDamage(XW, lv);
           s.alive = false;
         }
       } else {
-        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += c.mwTickDamage * (2.0 - ch.hp / c.maxHp);
+        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += skillDamage(MW, lv) * (2.0 - ch.hp / c.maxHp);
         s.timer -= dt;
         if (s.timer <= 1e-9) s.alive = false;
       }

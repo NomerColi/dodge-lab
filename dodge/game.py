@@ -17,9 +17,52 @@ from dataclasses import dataclass, field
 from .rng import Rng
 
 
-# Ability power shared by all three casters. Skill damage below uses each skill's
-# rank 1 formula; AP is tuned so a game lasts about a minute.
+# Ability power shared by all three casters. Skill damage uses each skill's
+# formula at its current rank (see the level-up system below).
 AP = 100.0
+
+# Enemy level-up (League wiki values, ranks 1-5). Every enemy maxes the skill it
+# casts first, so the skill reaches rank 1/2/3/4/5 at champion level 1/4/5/7/9.
+RANK_LEVELS = (1, 4, 5, 7, 9)
+MAX_LEVEL = 18
+Q_BASE = (20.0, 45.0, 70.0, 95.0, 120.0)        # Ezreal Q: + AD x 1.3 + AP x 0.4
+Q_COOLDOWNS = (5.5, 5.25, 5.0, 4.75, 4.5)
+EZREAL_AD = (60.0, 3.75)                        # base AD and growth per level
+XW_BASE = (50.0, 85.0, 120.0, 155.0, 190.0)     # Xerath W: + AP x 0.65
+XW_COOLDOWNS = (14.0, 13.0, 12.0, 11.0, 10.0)
+MW_BASE = (9.0, 15.5, 22.0, 28.5, 35.0)         # Morgana W per tick: + AP x 0.1
+MW_COOLDOWNS = (12.0, 12.0, 12.0, 12.0, 12.0)   # flat in League
+
+
+def enemy_level(t, interval):
+    """Champion level of every enemy after t seconds (one level per `interval`)."""
+    return min(1 + int(t / interval + 1e-9), MAX_LEVEL)
+
+
+def skill_rank(level):
+    """Rank (1-5) of the maxed-first skill at this champion level."""
+    return sum(1 for lv in RANK_LEVELS if level >= lv)
+
+
+def stat_at_level(base, growth, level):
+    """League's stat growth formula."""
+    n = level - 1
+    return base + growth * n * (0.7025 + 0.0175 * n)
+
+
+def skill_damage(kind, level):
+    """Damage of one hit (one tick for Morgana W, before the missing-health bonus)."""
+    i = skill_rank(level) - 1
+    if kind == 0:
+        return Q_BASE[i] + stat_at_level(*EZREAL_AD, level) * 1.3 + AP * 0.4
+    if kind == 1:
+        return XW_BASE[i] + AP * 0.65
+    return MW_BASE[i] + AP * 0.1
+
+
+def skill_cooldown(kind, level):
+    i = skill_rank(level) - 1
+    return (Q_COOLDOWNS, XW_COOLDOWNS, MW_COOLDOWNS)[kind][i]
 
 
 @dataclass
@@ -39,7 +82,7 @@ class Config:
     q_width: float = 120.0
     q_length: float = 120.0
     q_range: float = 1200.0           # League wiki values: range 1200, width 120, speed 2000
-    q_damage: float = 20.0 + 60.0 * 1.3 + AP * 0.4   # base + Ezreal's level 1 AD x 1.3 + AP x 0.4
+    q_damage: float = 20.0 + 60.0 * 1.3 + AP * 0.4   # rank 1 / level 1 (later ranks: skill_damage)
     q_cooldown: float = 5.5          # rank 1 cooldowns (seconds), shortened over time by `haste`
     # Xerath W: delayed circle with a warning, middle damage
     xw_radius: float = 160.0
@@ -65,8 +108,9 @@ class Config:
     q_side_angle: float = 0.45       # Ezreal stays within this angle (rad) of straight left/right
     # difficulty: cooldowns are divided by `haste`, which grows over time
     haste_start: float = 1.0          # real rank 1 cooldowns at the start
-    haste_growth: float = 0.002      # per second survived (tuned so a game lasts about a minute)
+    haste_growth: float = 0.0        # off: enemy levels (below) make the game harder over time instead
     haste_max: float = 3.0
+    level_interval: float = 12.0     # enemies gain a level this often (tuned so a game lasts about a minute)
     # click limits (human-like)
     min_duration: float = 0.1
     max_duration: float = 1.0
@@ -191,9 +235,11 @@ class Game:
         c = self.cfg
         return min(c.haste_start + c.haste_growth * self.time, c.haste_max)
 
+    def level(self):
+        return enemy_level(self.time, self.cfg.level_interval)
+
     def _cooldown(self, kind):
-        c = self.cfg
-        return (c.q_cooldown, c.xw_cooldown, c.mw_cooldown)[kind] / self.haste()
+        return skill_cooldown(kind, self.level()) / self.haste()
 
     def _range(self, kind):
         c = self.cfg
@@ -307,6 +353,7 @@ class Game:
         ch.since_click += dt
 
         damage = 0.0
+        lv = self.level()
         for s in self.skills:
             if s.kind == Q:
                 step = c.q_speed * dt
@@ -314,7 +361,7 @@ class Game:
                 half_len = c.q_length / 2 + step / 2
                 mx, my = s.x + s.dx * step / 2, s.y + s.dy * step / 2
                 if _circle_hits_rect(ch.x, ch.y, mx, my, s.dx, s.dy, half_len, c.q_width / 2, r):
-                    damage += c.q_damage
+                    damage += skill_damage(Q, lv)
                     s.alive = False
                 s.x += s.dx * step
                 s.y += s.dy * step
@@ -325,12 +372,12 @@ class Game:
                 s.timer -= dt
                 if s.timer <= 1e-9:
                     if math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
-                        damage += c.xw_damage
+                        damage += skill_damage(XW, lv)
                     s.alive = False
             else:
                 if mw_ticks_now(s.timer, c) and math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
                     # +0% to +100% damage based on missing health, like the real skill
-                    damage += c.mw_tick_damage * (2.0 - ch.hp / c.max_hp)
+                    damage += skill_damage(MW, lv) * (2.0 - ch.hp / c.max_hp)
                 s.timer -= dt
                 if s.timer <= 1e-9:
                     s.alive = False

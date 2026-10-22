@@ -2,12 +2,13 @@
 Run from the project root:  python web/tools/parity_trace.py"""
 import json, math, os, sys
 sys.path.insert(0, os.getcwd())
-from dodge.game import Game
+from dodge.game import Config, Game
 from dodge.env import encode_observation
 
 out = []
-for seed in (1, 7, 2024):
-    g = Game(seed)
+# the last game levels up every second, so it covers every skill rank
+for seed, interval in ((1, None), (7, None), (2024, None), (5, 1.0)):
+    g = Game(seed, Config(level_interval=interval) if interval else None)
     trace = []
     for t in range(1200):
         if t % 9 == 0:
@@ -19,6 +20,6 @@ for seed in (1, 7, 2024):
                       "obs": [float(v) for v in obs]})
         if g.done:
             break
-    out.append({"seed": seed, "trace": trace})
+    out.append({"seed": seed, "interval": interval, "trace": trace})
 json.dump(out, open(os.path.join("web", "tools", "parity_trace.json"), "w"))
 print("wrote", sum(len(o["trace"]) for o in out), "ticks")

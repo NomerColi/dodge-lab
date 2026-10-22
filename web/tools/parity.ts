@@ -2,13 +2,13 @@
 // First run (from the project root):  python web/tools/parity_trace.py
 // Then (from web/):                    npm run parity
 import { readFileSync } from "node:fs";
-import { Game } from "../src/game";
+import { Config, Game } from "../src/game";
 import { encodeObservation } from "../src/agent";
 
 const ref = JSON.parse(readFileSync(new URL("./parity_trace.json", import.meta.url), "utf8"));
 let worst = 0, ticks = 0, ok = true;
-for (const { seed, trace } of ref) {
-  const g = new Game(seed);
+for (const { seed, interval, trace } of ref) {
+  const g = new Game(seed, interval ? { ...Config, levelInterval: interval } : Config);
   for (let t = 0; t < trace.length; t++) {
     if (t % 9 === 0) {
       const a = t * 0.37;

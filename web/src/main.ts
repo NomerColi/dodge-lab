@@ -2,7 +2,7 @@
 // camera), lets a person play, and runs the trained AI in the browser.
 import * as THREE from "three";
 import * as ort from "onnxruntime-web/wasm";
-import { Config, Game, Q, XW, MW, ENEMY_NAMES, type Skill } from "./game";
+import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage, skillCooldown, type Skill } from "./game";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 
 const W = Config.width, H = Config.height;
@@ -91,21 +91,46 @@ scene.add(marker);
 // the Ws only show where they land once the cast ends.
 const ENEMY_COLORS = [0xffc94d, 0x6aa8ff, 0xb06cff];
 
-function nameTag(text: string, color: number) {
+// name tag with a level badge, like the level number next to a League health bar
+function nameTag(name: string, color: number) {
   const c = document.createElement("canvas");
-  c.width = 256; c.height = 64;
-  const ctx = c.getContext("2d")!;
-  ctx.font = "bold 36px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = "rgba(0,0,0,0.7)";
-  ctx.strokeText(text, 128, 44);
-  ctx.fillStyle = "#" + color.toString(16).padStart(6, "0");
-  ctx.fillText(text, 128, 44);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
-  sprite.scale.set(160, 40, 1);
+  c.width = 320; c.height = 64;
+  const tex = new THREE.CanvasTexture(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sprite.scale.set(200, 40, 1);
   sprite.position.y = 200;
+  sprite.name = "tag";
+  sprite.userData.draw = (level: number) => {
+    const ctx = c.getContext("2d")!;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "rgba(0,0,0,0.75)";
+    ctx.beginPath(); ctx.arc(32, 32, 28, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = "#e8c66a"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = "#ffe9a8";
+    ctx.font = "bold 30px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(level), 32, 43);
+    ctx.font = "bold 36px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "rgba(0,0,0,0.7)";
+    ctx.strokeText(name, 72, 44);
+    ctx.fillStyle = "#" + color.toString(16).padStart(6, "0");
+    ctx.fillText(name, 72, 44);
+    tex.needsUpdate = true;
+  };
+  sprite.userData.draw(1);
   return sprite;
+}
+
+// gold ring that grows and fades when the enemies level up
+function levelRing() {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(80, 95, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0 }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 4;
+  ring.name = "lvup";
+  return ring;
 }
 
 const enemyMeshes = ENEMY_NAMES.map((name, k) => {
@@ -133,7 +158,7 @@ const enemyMeshes = ENEMY_NAMES.map((name, k) => {
   const turn = new THREE.Group(); // rotates the aim line on the ground
   turn.name = "turn";
   turn.add(aim);
-  g.add(body, head, foot, cast, turn, nameTag(name, color));
+  g.add(body, head, foot, cast, turn, nameTag(name, color), levelRing());
   g.visible = false;
   scene.add(g);
   return g;
@@ -277,6 +302,49 @@ function start(m: Mode) {
   $("hud").classList.remove("hidden");
   $("board").classList.add("hidden");
   $("mode-label").textContent = m === "ai" ? "AI playing" : "You";
+  shownLevel = 0;
+  $("levelup").classList.add("hidden");
+}
+
+// ---------- enemy levels ----------
+let shownLevel = 0;
+let levelUpAt = -1e9;
+const SKILL_LABELS = ["Ezreal Q", "Xerath W", "Morgana W"];
+
+function updateLevels(g: Game) {
+  const lv = g.level();
+  if (lv !== shownLevel) {
+    const prevRank = shownLevel ? skillRank(shownLevel) : 0;
+    for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(lv);
+    if (shownLevel) {
+      levelUpAt = performance.now();
+      const toast = $("levelup");
+      toast.textContent = skillRank(lv) > prevRank
+        ? `Enemies reached level ${lv}: skills are now rank ${skillRank(lv)}`
+        : `Enemies reached level ${lv}`;
+      toast.classList.remove("hidden");
+      toast.style.animation = "none";
+      void toast.offsetWidth; // restart the fade animation
+      toast.style.animation = "";
+    }
+    shownLevel = lv;
+    const r = skillRank(lv);
+    $("enemy-lv").textContent = String(lv);
+    $("skill-ranks").innerHTML = [Q, XW, MW].map((k) => {
+      const dmg = skillDamage(k, lv);
+      const text = k === MW ? `${dmg.toFixed(0)}-${(2 * dmg).toFixed(0)}/tick` : `${dmg.toFixed(0)} dmg`;
+      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${SKILL_LABELS[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${skillCooldown(k, lv)} s</div>`;
+    }).join("");
+  }
+  const next = lv < MAX_LEVEL ? (lv * g.cfg.levelInterval - g.time).toFixed(0) + " s" : "max";
+  $("next-lv").textContent = next;
+  // gold ring burst on every enemy for 0.8 s after a level-up
+  const k = (performance.now() - levelUpAt) / 800;
+  for (const m of enemyMeshes) {
+    const ring = m.getObjectByName("lvup") as THREE.Mesh;
+    (ring.material as THREE.MeshBasicMaterial).opacity = k < 1 ? 0.9 * (1 - k) : 0;
+    ring.scale.setScalar(1 + 1.5 * Math.min(k, 1));
+  }
 }
 
 async function tick() {
@@ -388,6 +456,7 @@ function draw(alpha: number) {
     $("hp-fill").style.width = `${(hp / Config.maxHp) * 100}%`;
     $("hp-text").textContent = hp.toFixed(0);
     $("time").textContent = game.time.toFixed(1);
+    updateLevels(game);
     $("cpm").textContent = (game.clicks / Math.max(game.time, 1) * 60).toFixed(0);
   }
   renderer.render(scene, camera);

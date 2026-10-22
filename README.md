@@ -72,19 +72,24 @@ npm run test:api                   # accounts + leaderboard tests
 
 - The view is 1800 x 1000 (about League's default camera) and follows the champion, like a locked
   camera, so there are no walls. The champion (Teemo) has radius 65, speed 370 and 615 HP.
-  Skill damage uses each skill's rank 1 formula with one shared AP value, AP = 100, tuned so the
-  hand-coded dodger lasts about a minute (58 s mean over 60 games).
+  Skill damage uses each skill's formula at its current rank with one shared AP value, AP = 100.
+- Enemies level up every 12 s (up to 18), tuned so the hand-coded dodger lasts about a minute
+  (54.5 s mean over 60 games). Each enemy maxes its skill first, so it reaches rank 1/2/3/4/5 at
+  level 1/4/5/7/9. Damage and cooldowns follow the League wiki per rank, and Ezreal's AD grows by
+  3.75 per level with League's stat growth formula. The web game shows the level on each enemy,
+  the current ranks, damage and cooldowns in the HUD, and a banner on every level-up.
 - Three enemy champions, Ezreal, Xerath and Morgana, walk around near the edge of the screen at speed 400 (Ezreal
   stays to the left or right, at long range). They are faster than Teemo (370) on purpose: at 330,
   just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
-  comes out of its caster. Cooldowns start at the real rank 1 values (Q 5.5 s, Xerath W 14 s,
-  Morgana W 12 s) and get shorter over time (divided by 1 + 0.002 x seconds survived).
+  comes out of its caster. Cooldowns by rank: Q 5.5/5.25/5/4.75/4.5 s, Xerath W 14/13/12/11/10 s,
+  Morgana W 12 s at every rank.
 - Ezreal Q (League wiki values): a 120-wide rectangle flying at 2000 units/s for 1200 units.
-  138 damage (20 + 60 AD x 1.3 + AP x 0.4).
+  Damage 20/45/70/95/120 + AD x 1.3 + AP x 0.4 (138 at level 1).
 - Xerath W (range 1000): circle of radius 160 that lands 1.0 s after it appears (easier than the
-  real 275 / ~0.78 s). 115 damage (50 + AP x 0.65).
+  real 275 / ~0.78 s). Damage 50/85/120/155/190 + AP x 0.65 (115 at level 1).
 - Morgana W (range 900, League wiki values): a circle of radius 280 for 5 s that deals damage when it
-  lands and every 0.5 s after: 19 per tick (9 + AP x 0.1), up to double at low health.
+  lands and every 0.5 s after: 9/15.5/22/28.5/35 + AP x 0.1 per tick (19 at level 1), up to
+  double at low health.
 - Games end at 0 HP or 120 s.
 
 ## Human-like constraints

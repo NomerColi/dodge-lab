@@ -99,3 +99,13 @@ def test_enemy_casts_from_itself():
     assert len(g.skills) == 1                     # released after 0.25 s
     q = g.skills[0]
     assert q.kind == Q and q.dx > 0.9             # flies from Ezreal toward the champion
+
+
+def test_enemy_levels_follow_wiki_ranks():
+    from dodge.game import enemy_level, skill_rank, skill_damage, skill_cooldown, Q, XW, MW
+    assert [skill_rank(lv) for lv in (1, 3, 4, 5, 6, 7, 9, 18)] == [1, 1, 2, 3, 3, 4, 5, 5]
+    assert enemy_level(0.0, 12.0) == 1 and enemy_level(12.0, 12.0) == 2 and enemy_level(1e4, 12.0) == 18
+    assert skill_damage(Q, 1) == Config().q_damage            # level 1 matches the rank 1 formula
+    assert skill_damage(XW, 9) == 190 + 65 and skill_cooldown(XW, 9) == 10
+    assert skill_damage(MW, 9) == 35 + 10 and skill_cooldown(MW, 9) == 12
+    assert skill_cooldown(Q, 9) == 4.5 and skill_damage(Q, 9) > skill_damage(Q, 8)   # AD keeps growing
