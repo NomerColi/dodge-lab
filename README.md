@@ -55,6 +55,21 @@ python train.py --name ppo_curriculum --steps 3000000 --init runs/ppo_levels_ft/
 practises the fast late-game skills without first surviving the early levels. 32 games in one process
 (`--envs 32 --threads 4`) ran about 2.2x faster than 8 games in separate processes on a 4-core machine.
 
+## Player replays (imitation learning)
+
+Every human game on the website is saved as its seed plus the player's clicks (`web/src/replay.ts`).
+The server replays each game with the same simulator, and the replayed time is what goes on the
+leaderboard, so scores can't be faked. To use the games as training data:
+
+```bash
+python download_replays.py --key YOUR_KEY --out data/replays.json   # needs REPLAY_KEY set on Netlify
+python -m dodge.replay data/replays.json                            # check them, print stats
+```
+
+`dodge.replay.replay_to_examples` turns a game into one (observation, action) pair per tick, with the
+same 200-250 ms delayed view as the AI and the player's click in the AI's action format. Plan:
+behavior cloning on good games, then PPO fine-tuning from the cloned network.
+
 ## Run the website locally
 
 Needs Node.js 20+.

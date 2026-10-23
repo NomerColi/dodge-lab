@@ -46,6 +46,8 @@ const en = {
   loadingAi: "Loading the AI model...",
   aiNotTrained: "The AI hasn't been trained on this version of the game yet.",
   aiUpdated: "AI model ({model}) updated {date}",
+  recordNote: `Your games are saved (the game's seed and your clicks, plus your username if you are logged in)
+    to train the AI on how people dodge, and to check leaderboard times.`,
   levelUp: "Enemies reached level {lv}",
   levelUpRank: "Enemies reached level {lv}: skills are now rank {rank}",
   dmg: "{n} dmg",
@@ -110,6 +112,8 @@ const ko: typeof en = {
   loadingAi: "AI 모델을 불러오는 중...",
   aiNotTrained: "AI가 아직 이 버전의 게임으로 학습되지 않았습니다.",
   aiUpdated: "AI 모델({model}) 업데이트: {date}",
+  recordNote: `플레이 기록(게임 시드와 클릭, 로그인한 경우 아이디)은 사람들이 스킬을 피하는 방법을 AI에게
+    학습시키고 순위표 기록을 확인하는 데 저장됩니다.`,
   levelUp: "적이 {lv}레벨이 되었습니다",
   levelUpRank: "적이 {lv}레벨이 되었습니다: 스킬 레벨 {rank}",
   dmg: "피해 {n}",

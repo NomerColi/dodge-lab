@@ -7,6 +7,7 @@ import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage
 import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
 import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
+import { Recorder } from "./replay";
 
 const W = Config.width, H = Config.height;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -233,6 +234,7 @@ function makeSkillMesh(s: Skill): THREE.Object3D {
 type Mode = "human" | "ai";
 let mode: Mode = "human";
 let game: Game | null = null;
+let recorder: Recorder | null = null; // records human games (seed + clicks)
 let view = new DelayedView();
 let running = false;
 let accumulator = 0;
@@ -297,7 +299,7 @@ function humanClick(target: { x: number; y: number }) {
   const dist = Math.hypot(dx, dy);
   if (dist < 5) return;
   // a click = direction + duration (distance / speed), same as the AI's action
-  if (game.click(dx / dist, dy / dist, dist / Config.moveSpeed, false)) {
+  if (recorder!.click(dx / dist, dy / dist, dist / Config.moveSpeed)) {
     marker.position.copy(toWorld(target.x, target.y, 2));
     marker.visible = true;
   }
@@ -320,7 +322,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "m") toggleMute();
   if (e.key.toLowerCase() === "y") toggleCamLock();
   if (e.code === "Space") { spaceHeld = true; e.preventDefault(); }
-  if (e.key.toLowerCase() === "s" && game && mode === "human" && game.click(0, 0, 0, false)) marker.visible = false;
+  if (e.key.toLowerCase() === "s" && game && mode === "human" && recorder!.click(0, 0, 0)) marker.visible = false;
 });
 
 // ---------- loop ----------
@@ -328,7 +330,9 @@ function start(m: Mode) {
   mode = m;
   for (const mesh of skillMeshes.values()) scene.remove(mesh);
   skillMeshes.clear();
-  game = new Game((Math.random() * 2 ** 31) >>> 0);
+  const seed = (Math.random() * 2 ** 31) >>> 0;
+  game = new Game(seed);
+  recorder = new Recorder(game, seed);
   view = new DelayedView();
   view.push(game.snapshot());
   prevChamp = { x: game.champ.x, y: game.champ.y };
@@ -574,6 +578,8 @@ type Score = { mode: Mode; time: number; date: string };
 type Board = { players: { username: string; best: number; games: number; average: number }[];
   ai: { best: number; games: number; average: number; top: { time: number; date: string }[] } };
 let pendingTime: number | null = null;
+// the server's copy of the last human game; its replayed time is what the leaderboard uses
+let replayUpload: Promise<{ id: string; time: number }> | null = null;
 
 const account = {
   get token() { try { return localStorage.getItem("dodge-token"); } catch { return null; } },
@@ -640,7 +646,8 @@ function escapeHtml(s: string) {
 
 async function postHuman(time: number) {
   try {
-    const r = await api("score", { mode: "human", time, token: account.token });
+    const { id } = await replayUpload!;
+    const r = await api("score", { mode: "human", replayId: id, token: account.token });
     $("save-msg").textContent = t("saved", { best: r.best.toFixed(1) });
     $("auth-form").classList.add("hidden");
     pendingTime = null;
@@ -681,6 +688,9 @@ function saveScore(m: Mode, time: number) {
     return;
   }
   pendingTime = time;
+  // every human game is saved (seed + clicks) for training the AI by imitation
+  replayUpload = api("replay", { replay: recorder!.replay, time, token: account.token });
+  replayUpload.catch(() => {});
   if (account.token) {
     $("save-box").classList.remove("hidden");
     $("auth-form").classList.add("hidden");

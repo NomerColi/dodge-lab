@@ -2,12 +2,19 @@
 //
 //   POST /api/signup       {username, password}            -> {token, username}
 //   POST /api/login        {username, password}            -> {token, username}
-//   POST /api/score        {mode: "human"|"ai", time, clicksPerMin, token?}
+//   POST /api/replay       {replay, time, token?}           -> {id, time}   (every human game)
+//   POST /api/score        {mode: "ai", time} or {mode: "human", replayId, token}
 //   GET  /api/leaderboard        -> {players: top 10 by best time, ai: {best, games, average, top: 3 best runs}}
+//   GET  /api/replays?key=K&after=ID  -> {replays: [...], next}  (training data export; needs REPLAY_KEY)
 //
+// A human game is saved as its seed plus the player's clicks. The server replays it
+// with the same simulator, and the replayed time is the one that counts on the
+// leaderboard, so a score can't be made up.
 // Passwords are stored as salted PBKDF2 hashes. Login returns a signed token
 // (HMAC) that the browser keeps and sends with each score.
 import { getStore } from "@netlify/blobs";
+import { Config } from "../../src/game";
+import { replayGame, validReplay, type Replay } from "../../src/replay";
 
 const MAX_TIME = 120; // the game ends at 120 s
 const enc = new TextEncoder();
@@ -49,10 +56,22 @@ type User = { username: string; salt: string; hash: string; created: string };
 type PlayerScore = { username: string; best: number; games: number; total: number; updated: string };
 type AiRun = { time: number; date: string };
 type AiStats = { best: number; games: number; total: number; top?: AiRun[] };
+type StoredReplay = {
+  id: string; replay: Replay; time: number; claimed: number; verified: boolean;
+  username: string | null; date: string; rules: string; scored?: boolean;
+};
+
+// short hash of the game settings, so replays recorded under older rules can be told apart
+async function rulesHash() {
+  const d = await crypto.subtle.digest("SHA-256", enc.encode(JSON.stringify(Config)));
+  return b64(d).slice(0, 12);
+}
+const REPLAY_ID = /^\d{4}-\d{2}-\d{2}\/\d+-[A-Za-z0-9_-]{8}$/;
 
 export default async (req: Request) => {
   const users = getStore("users");
   const scores = getStore("scores");
+  const replays = getStore("replays");
   const route = new URL(req.url).pathname.replace(/^\/api\//, "");
 
   try {
@@ -67,6 +86,17 @@ export default async (req: Request) => {
         })),
         ai: { best: ai.best, games: ai.games, average: ai.total / Math.max(ai.games, 1), top: ai.top ?? [] },
       });
+    }
+
+    if (req.method === "GET" && route === "replays") {
+      const params = new URL(req.url).searchParams;
+      const key = process.env.REPLAY_KEY;
+      if (!key || params.get("key") !== key) return json({ error: "not allowed" }, 403);
+      const after = params.get("after") ?? "";
+      const { blobs } = await replays.list();
+      const keys = blobs.map((b) => b.key).sort().filter((k) => k > after).slice(0, 200);
+      const out = await Promise.all(keys.map((k) => replays.get(k, { type: "json" })));
+      return json({ replays: out, next: keys.length === 200 ? keys[keys.length - 1] : null });
     }
 
     if (req.method !== "POST") return json({ error: "not found" }, 404);
@@ -91,8 +121,32 @@ export default async (req: Request) => {
       return json({ token: await makeToken(existing.username), username: existing.username });
     }
 
+    if (route === "replay") {
+      const { replay, time, token } = body as { replay?: unknown; time?: unknown; token?: unknown };
+      if (!validReplay(replay) || typeof time !== "number") return json({ error: "bad replay" }, 400);
+      const g = replayGame(replay);
+      const now = new Date();
+      const id = `${now.toISOString().slice(0, 10)}/${now.getTime()}-${b64(crypto.getRandomValues(new Uint8Array(6)))}`;
+      const stored: StoredReplay = {
+        id, replay, time: g.time, claimed: time, verified: Math.abs(g.time - time) < 0.026,
+        username: await checkToken(token), date: now.toISOString(), rules: await rulesHash(),
+      };
+      await replays.setJSON(id, stored);
+      return json({ id, time: g.time, verified: stored.verified });
+    }
+
     if (route === "score") {
-      const { mode, time, token } = body as { mode?: unknown; time?: unknown; token?: unknown };
+      const { mode, token, replayId } = body as { mode?: unknown; token?: unknown; replayId?: unknown };
+      let { time } = body as { time?: unknown };
+      if (mode === "human") {
+        // the time comes from the server's replay of the game, not from the browser
+        if (typeof replayId !== "string" || !REPLAY_ID.test(replayId)) return json({ error: "bad score" }, 400);
+        const r = (await replays.get(replayId, { type: "json" })) as StoredReplay | null;
+        if (!r || r.scored) return json({ error: "bad score" }, 400);
+        if (!(await checkToken(token))) return json({ error: "Please log in again" }, 401);
+        await replays.setJSON(replayId, { ...r, scored: true, username: r.username ?? await checkToken(token) });
+        time = r.time;
+      }
       if (typeof time !== "number" || !(time > 0) || time > MAX_TIME + 0.01) return json({ error: "bad score" }, 400);
       if (mode === "ai") {
         const ai = ((await scores.get("ai", { type: "json" })) as AiStats | null) ?? { best: 0, games: 0, total: 0 };

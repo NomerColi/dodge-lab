@@ -11,7 +11,23 @@ process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({
   edgeURL: `http://localhost:${port}`, uncachedEdgeURL: `http://localhost:${port}`, siteID: "test", token,
 })).toString("base64");
 
+process.env.REPLAY_KEY = "export-key";
 const { default: handler } = await import("../netlify/functions/api.mts");
+const { Game } = await import("../src/game");
+const { Recorder } = await import("../src/replay");
+
+// plays a quick game with random clicks and returns its recording and time
+function playGame(seed: number) {
+  const g = new Game(seed);
+  const rec = new Recorder(g, seed);
+  let r = seed;
+  const rand = () => ((r = (r * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  while (!g.done) {
+    if (rand() < 0.15) { const a = rand() * 2 * Math.PI; rec.click(Math.cos(a), Math.sin(a), 0.1 + rand() * 0.9); }
+    g.step();
+  }
+  return { replay: rec.replay, time: g.time };
+}
 const call = async (method: string, path: string, body?: unknown) => {
   const res = await handler(new Request(`http://localhost/api/${path}`, {
     method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
@@ -30,20 +46,39 @@ check("bad username refused", (await call("POST", "signup", { username: "a", pas
 check("wrong password refused", (await call("POST", "login", { username: "cho", password: "nope123" })).status === 401);
 const l = await call("POST", "login", { username: "cho", password: "secret123" });
 check("login works", l.status === 200 && !!l.data.token, l);
-check("score needs login", (await call("POST", "score", { mode: "human", time: 30 })).status === 401);
-check("fake token refused", (await call("POST", "score", { mode: "human", time: 30, token: "cho.9999999999999.abc" })).status === 401);
-check("impossible score refused", (await call("POST", "score", { mode: "human", time: 500, token: l.data.token })).status === 400);
-await call("POST", "score", { mode: "human", time: 31.5, token: l.data.token });
-await call("POST", "score", { mode: "human", time: 20, token: l.data.token });
+const upload = async (seed: number, token?: string, fake?: number) => {
+  const { replay, time } = playGame(seed);
+  const r = await call("POST", "replay", { replay, time: fake ?? time, token });
+  return { ...r, real: time };
+};
+const g1 = await upload(1, l.data.token);
+check("replay saved and verified", g1.status === 200 && g1.data.verified && g1.data.time === g1.real, g1);
+const g2 = await upload(2, undefined, 119);
+check("faked time is replaced by the replayed one", g2.status === 200 && !g2.data.verified && g2.data.time === g2.real, g2);
+check("bad replay refused", (await call("POST", "replay", { replay: { v: 1, seed: -1, clicks: [] }, time: 3 })).status === 400);
+check("score needs login", (await call("POST", "score", { mode: "human", replayId: g1.data.id })).status === 401);
+check("fake token refused", (await call("POST", "score", { mode: "human", replayId: g1.data.id, token: "cho.9999999999999.abc" })).status === 401);
+check("raw human time refused", (await call("POST", "score", { mode: "human", time: 30, token: l.data.token })).status === 400);
+const sc1 = await call("POST", "score", { mode: "human", replayId: g1.data.id, token: l.data.token });
+check("score uses the replayed time", sc1.status === 200 && sc1.data.best === g1.real, sc1);
+check("a replay counts once", (await call("POST", "score", { mode: "human", replayId: g1.data.id, token: l.data.token })).status === 400);
+const g3 = await upload(3, l.data.token);
+await call("POST", "score", { mode: "human", replayId: g3.data.id, token: l.data.token });
 const s2 = await call("POST", "signup", { username: "rival", password: "secret123" });
-await call("POST", "score", { mode: "human", time: 45, token: s2.data.token });
+const g4 = await upload(4, s2.data.token);
+await call("POST", "score", { mode: "human", replayId: g4.data.id, token: s2.data.token });
 await call("POST", "score", { mode: "ai", time: 60 });
 await call("POST", "score", { mode: "ai", time: 40 });
 const lb = await call("GET", "leaderboard");
-check("leaderboard order", lb.data.players[0].username === "rival" && lb.data.players[1].best === 31.5, lb.data);
-check("player average", Math.abs(lb.data.players[1].average - 25.75) < 1e-9, lb.data);
+const cho = lb.data.players.find((p: { username: string }) => p.username === "cho");
+const rival = lb.data.players.find((p: { username: string }) => p.username === "rival");
+check("player best and average", cho.best === Math.max(g1.real, g3.real) && Math.abs(cho.average - (g1.real + g3.real) / 2) < 1e-9 && rival.best === g4.real, lb.data);
+check("leaderboard order", lb.data.players[0].best >= lb.data.players[1].best, lb.data);
 check("ai stats", lb.data.ai.best === 60 && lb.data.ai.games === 2 && lb.data.ai.average === 50, lb.data);
 for (const time of [55, 70, 10]) await call("POST", "score", { mode: "ai", time });
 const lb2 = await call("GET", "leaderboard");
 check("ai top 3 runs", JSON.stringify(lb2.data.ai.top.map((r: { time: number }) => r.time)) === "[70,60,55]", lb2.data.ai);
+check("replay export needs the key", (await call("GET", "replays?key=nope")).status === 403);
+const ex = await call("GET", "replays?key=export-key");
+check("replay export", ex.status === 200 && ex.data.replays.length === 4 && ex.data.replays.every((r: { replay: unknown }) => !!r.replay), ex.data.replays?.length);
 await server.stop();
