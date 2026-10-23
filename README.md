@@ -26,6 +26,7 @@ web/                the website (TypeScript + Three.js + onnxruntime-web)
   netlify/functions/api.mts   accounts + leaderboard API (Netlify Functions + Netlify Blobs)
   tools/            parity test (Python vs TypeScript), API test, local dev server
   tools/blender/robot_teemo.py  builds the low-poly robot Teemo model (public/models/robot_teemo.glb)
+  tools/blender/grass_tile.py   builds the low-poly grass ground tile (public/models/grass_tile.glb)
 ```
 
 ## Train the AI (Python)

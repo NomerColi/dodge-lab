@@ -28,8 +28,8 @@ scene.add(sun);
 // game (x, y) -> world (x, 0, z). The map is centered on the origin.
 const toWorld = (x: number, y: number, h = 0) => new THREE.Vector3(x - W / 2, h, y - H / 2);
 
-// no walls: the ground and grid move with the champion (the grid snaps to its
-// cell size so it looks fixed to the world, which shows that you are moving)
+// no walls: the ground and its grass tiles move with the champion (the tiles snap
+// to their cell size so they look fixed to the world, which shows that you are moving)
 const CELL = 100;
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(W * 4, H * 6),
@@ -41,7 +41,55 @@ const grid = new THREE.GridHelper(W * 4, (W * 4) / CELL, 0x3e5c39, 0x3e5c39);
 (grid.material as THREE.Material).opacity = 0.4;
 (grid.material as THREE.Material).transparent = true;
 grid.position.y = 0.5;
-scene.add(grid);
+scene.add(grid); // shown until the grass tiles load
+
+// low-poly grass tiles made in Blender (tools/blender/grass_tile.py): one 100 x 100
+// tile per grid cell around the camera, drawn as one instanced mesh. Each world cell
+// gets its own rotation and a checkerboard tint, so the pattern stays put as you walk.
+const TILE_COLS = 40, TILE_ROWS = 34;
+let tiles: THREE.InstancedMesh | null = null;
+let tileCell = "";
+const cellHash = (i: number, j: number) => {
+  let h = (i * 374761393 + j * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+};
+function placeTiles(focus: THREE.Vector3) {
+  if (!tiles) return;
+  const ci = Math.round(focus.x / CELL), cj = Math.round(focus.z / CELL);
+  const key = `${ci},${cj}`;
+  if (key === tileCell) return;
+  tileCell = key;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const pos = new THREE.Vector3(), scale = new THREE.Vector3(CELL, CELL, CELL), color = new THREE.Color();
+  let n = 0;
+  for (let a = 0; a < TILE_COLS; a++) {
+    for (let b = 0; b < TILE_ROWS; b++) {
+      // more rows on the far side (-z), which the tilted camera sees more of
+      const i = ci + a - TILE_COLS / 2, j = cj + b - Math.round(TILE_ROWS * 0.6);
+      const h = cellHash(i, j);
+      q.setFromAxisAngle(up, (h % 4) * Math.PI / 2);
+      m.compose(pos.set(i * CELL, 0, j * CELL), q, scale);
+      tiles.setMatrixAt(n, m);
+      const k = ((i + j) & 1 ? 1.0 : 0.9) * (0.95 + ((h >>> 8) % 100) / 1000);
+      tiles.setColorAt(n++, color.setRGB(k, k, k));
+    }
+  }
+  tiles.instanceMatrix.needsUpdate = true;
+  tiles.instanceColor!.needsUpdate = true;
+}
+new GLTFLoader().load(`${import.meta.env.BASE_URL}models/grass_tile.glb`, (gltf) => {
+  let geo: THREE.BufferGeometry | null = null;
+  gltf.scene.traverse((o) => { if (!geo && (o as THREE.Mesh).isMesh) geo = (o as THREE.Mesh).geometry; });
+  if (!geo) return;
+  tiles = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.9, flatShading: true, side: THREE.DoubleSide,
+  }), TILE_COLS * TILE_ROWS);
+  tiles.frustumCulled = false; // the instances spread far beyond the tile's own bounds
+  scene.add(tiles);
+  grid.visible = false;
+  placeTiles(camFocus);
+}, undefined, (err) => console.warn("grass tile failed to load", err));
 const camOffset = new THREE.Vector3();
 // camera lock (on by default): when off, the camera stays put and only centers on
 // the champion while Space is held, like League's unlocked camera
@@ -515,6 +563,7 @@ function draw(alpha: number) {
     }
     ground.position.set(camFocus.x, 0, camFocus.z);
     grid.position.set(Math.round(camFocus.x / CELL) * CELL, 0.5, Math.round(camFocus.z / CELL) * CELL);
+    placeTiles(camFocus);
     if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
     // small hop while walking
     robot.position.y = ch.moveLeft > 0 && running ? Math.abs(Math.sin(performance.now() / 70)) * 7 : 0;
