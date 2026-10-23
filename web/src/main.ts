@@ -359,6 +359,10 @@ function humanClick(target: { x: number; y: number }) {
 // and holding a finger down keeps moving toward it like holding the mouse button
 let activePointer: number | null = null;
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+// right-clicking a panel or the HUD (easy to do while dodging) does nothing, except in text boxes
+document.addEventListener("contextmenu", (e) => {
+  if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+});
 canvas.addEventListener("pointerdown", (e) => {
   if (activePointer !== null && e.pointerId !== activePointer) return;   // ignore a second finger
   const p = screenToGame(e);
@@ -552,6 +556,10 @@ function finish() {
     : t("overDetail", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), who: mode === "ai" ? t("whoAi") : t("whoPlayer"), best: bestOf(mode).toFixed(1) });
   $("over").classList.remove("hidden");
   $("board").classList.remove("hidden");
+  // clicks meant for the game can still be coming in when the result appears:
+  // ignore all clicks on the panels for a moment
+  document.body.classList.add("just-over");
+  setTimeout(() => document.body.classList.remove("just-over"), 800);
   renderScores();
 }
 

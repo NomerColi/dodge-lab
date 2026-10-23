@@ -140,3 +140,8 @@ button.chip.active { border-color: #4cc2ff; color: #e8eef5; }
   /* landscape phone: center the panels */
   .panel, #app:has(#menu:not(.hidden)) .side, #app:has(#over:not(.hidden)) .side { margin-left: auto; margin-right: auto; width: min(560px, calc(100% - 24px)); }
 }
+
+/* the result panel: no text selection from stray clicks, and no clicks at all right after the game ends */
+.panel, .side, #hud { -webkit-user-select: none; user-select: none; }
+.panel input { -webkit-user-select: text; user-select: text; }
+body.just-over #over, body.just-over #board { pointer-events: none; }
