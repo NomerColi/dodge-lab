@@ -14,12 +14,12 @@ process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({
 process.env.REPLAY_KEY = "export-key";
 const { default: handler } = await import("../netlify/functions/api.mts");
 const { Game } = await import("../src/game");
-const { Recorder } = await import("../src/replay");
+const { Recorder, rulesFor } = await import("../src/replay");
 
 // plays a quick game with random clicks and returns its recording and time
-function playGame(seed: number) {
-  const g = new Game(seed);
-  const rec = new Recorder(g, seed);
+function playGame(seed: number, custom?: { maxHp: number; moveSpeed: number; ahFixed: number }) {
+  const g = new Game(seed, rulesFor(custom));
+  const rec = new Recorder(g, seed, custom);
   let r = seed;
   const rand = () => ((r = (r * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
   while (!g.done) {
@@ -78,7 +78,12 @@ check("ai stats", lb.data.ai.best === 60 && lb.data.ai.games === 2 && lb.data.ai
 for (const time of [55, 70, 10]) await call("POST", "score", { mode: "ai", time });
 const lb2 = await call("GET", "leaderboard");
 check("ai top 3 runs", JSON.stringify(lb2.data.ai.top.map((r: { time: number }) => r.time)) === "[70,60,55]", lb2.data.ai);
+const cg = playGame(9, { maxHp: 3000, moveSpeed: 600, ahFixed: 250 });
+const cu = await call("POST", "replay", { replay: cg.replay, time: cg.time, token: l.data.token });
+check("custom game saved and verified", cu.status === 200 && cu.data.verified && cg.time > 0, cu);
+check("custom game kept off the leaderboard", (await call("POST", "score", { mode: "human", replayId: cu.data.id, token: l.data.token })).status === 400);
+check("silly custom rules refused", (await call("POST", "replay", { replay: { ...cg.replay, custom: { maxHp: 1e9, moveSpeed: 600, ahFixed: 0 } }, time: 1 })).status === 400);
 check("replay export needs the key", (await call("GET", "replays?key=nope")).status === 403);
 const ex = await call("GET", "replays?key=export-key");
-check("replay export", ex.status === 200 && ex.data.replays.length === 4 && ex.data.replays.every((r: { replay: unknown }) => !!r.replay), ex.data.replays?.length);
+check("replay export", ex.status === 200 && ex.data.replays.length === 5 && ex.data.replays.every((r: { replay: unknown }) => !!r.replay), ex.data.replays?.length);
 await server.stop();

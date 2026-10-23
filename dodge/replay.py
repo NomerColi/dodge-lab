@@ -10,6 +10,7 @@ the player did, in the AI's action format (dx, dy, duration, abort).
 Usage:
     python -m dodge.replay replays.json        # check the replays and print stats
 """
+import dataclasses
 import json
 import math
 import sys
@@ -36,6 +37,15 @@ def load_replays(path):
     return out
 
 
+def rules_for(replay):
+    """Game settings of a replay: custom games from the website carry their own."""
+    c = replay.get("custom")
+    if not c:
+        return Config()
+    return dataclasses.replace(Config(), max_hp=float(c["maxHp"]), move_speed=float(c["moveSpeed"]),
+                               ah_fixed=float(c["ahFixed"]))
+
+
 def _clicks_by_tick(replay):
     clicks = {}
     for tick, dx, dy, dur in replay["clicks"]:
@@ -45,7 +55,7 @@ def _clicks_by_tick(replay):
 
 def replay_game(replay, cfg=None):
     """Play a recorded game again; returns the finished Game."""
-    g = Game(replay["seed"], cfg or Config())
+    g = Game(replay["seed"], cfg or rules_for(replay))
     clicks = _clicks_by_tick(replay)
     tick = 0
     while not g.done:
@@ -71,7 +81,7 @@ def replay_to_examples(replay, cfg=None, reaction_delay=(4, 5), seed=0):
     - walking, player clicks (or stops):  abort > 0, plus the new direction + duration
     - walking, no click:                  abort < 0 (keep going)
     """
-    cfg = cfg or Config()
+    cfg = cfg or rules_for(replay)
     rng = np.random.default_rng(seed)
     g = Game(replay["seed"], cfg)
     clicks = _clicks_by_tick(replay)
@@ -121,6 +131,8 @@ def main():
         ok += same
         if not same:
             print(f"mismatch {r['id']}: replayed {g.time:.2f} s, server {r['time']:.2f} s")
+    custom = sum(1 for r in replays if r["replay"].get("custom"))
+    print(f"{custom} of them are custom games")
     times = [r["time"] for r in replays]
     clicks = sum(len(r["replay"]["clicks"]) for r in replays)
     print(f"{len(replays)} replays, {ok} replay to the same time; mean {np.mean(times):.1f} s, "

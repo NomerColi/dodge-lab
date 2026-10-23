@@ -76,6 +76,7 @@ export const Config = {
   qSideAngle: 0.45,
   ahPerLevel: 12.5, // +12.5 ability haste per level after the first...
   ahMax: 100.0, // ...up to 100 AH (cooldowns halved) at level 9
+  ahFixed: -1, // web custom games only: a fixed ability haste instead (-1 = grows with level)
   startLevel: 1, // training curriculum only (the web game always starts at level 1)
   levelInterval: 12.0,
   minDuration: 0.1,
@@ -214,6 +215,7 @@ export class Game {
   // ---------- enemies ----------
   abilityHaste(): number {
     const c = this.cfg;
+    if (c.ahFixed >= 0) return c.ahFixed;
     return Math.min(c.ahPerLevel * (this.level() - 1), c.ahMax);
   }
 

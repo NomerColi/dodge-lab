@@ -107,6 +107,8 @@ def main():
                    help="instead, record N games of the hand-coded dodger and clone those")
     p.add_argument("--name", default="bc_players")
     p.add_argument("--min-time", type=float, default=30.0, help="only learn from games at least this long")
+    p.add_argument("--include-custom", action="store_true",
+                   help="also learn from custom games (other health, speed or ability haste)")
     p.add_argument("--augment", type=int, default=2, help="replays per game with different reaction delays")
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch", type=int, default=1024)
@@ -127,6 +129,8 @@ def main():
         reps = load_replays(args.replays)
         # only games the server could replay, and that still replay the same with today's rules
         reps = [r for r in reps if r.get("verified", True) and abs(replay_game(r["replay"]).time - r["time"]) < 1e-6]
+        if not args.include_custom:
+            reps = [r for r in reps if not r["replay"].get("custom")]
     good = [r for r in reps if r["time"] >= args.min_time]
     print(f"{len(reps)} games, {len(good)} at least {args.min_time:.0f} s")
     rng = np.random.default_rng(args.seed)

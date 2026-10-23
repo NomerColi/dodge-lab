@@ -7,7 +7,7 @@ import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage
 import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
 import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
-import { Recorder } from "./replay";
+import { Recorder, rulesFor, type CustomRules } from "./replay";
 
 const W = Config.width, H = Config.height;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -233,6 +233,7 @@ function makeSkillMesh(s: Skill): THREE.Object3D {
 // ---------- game state ----------
 type Mode = "human" | "ai";
 let mode: Mode = "human";
+let custom: CustomRules | null = null; // custom game settings, null for a normal game
 let game: Game | null = null;
 let recorder: Recorder | null = null; // records human games (seed + clicks)
 let view = new DelayedView();
@@ -251,12 +252,13 @@ let session: ort.InferenceSession | null = null;
 const aiBtn = $<HTMLButtonElement>("ai-btn");
 const aiStatus = $("ai-status");
 aiBtn.disabled = true;
+$<HTMLButtonElement>("custom-ai").disabled = true;
 applyStatic();
 aiStatus.textContent = t("loadingAi");
 ort.InferenceSession.create("policy.onnx")
   // a test run catches a model trained on an older version of the game
   .then((s) => s.run({ obs: new ort.Tensor("float32", new Float32Array(OBS_DIM), [1, OBS_DIM]) }).then(() => s))
-  .then((s) => { session = s; aiBtn.disabled = false; aiStatus.textContent = ""; })
+  .then((s) => { session = s; aiBtn.disabled = false; $<HTMLButtonElement>("custom-ai").disabled = false; aiStatus.textContent = ""; })
   .catch(() => { aiStatus.dataset.state = "fail"; aiStatus.textContent = t("aiNotTrained"); });
 // when the current model was exported (written by export_onnx.py next to policy.onnx)
 let aiInfo: { model: string; exported: string } | null = null;
@@ -299,7 +301,7 @@ function humanClick(target: { x: number; y: number }) {
   const dist = Math.hypot(dx, dy);
   if (dist < 5) return;
   // a click = direction + duration (distance / speed), same as the AI's action
-  if (recorder!.click(dx / dist, dy / dist, dist / Config.moveSpeed)) {
+  if (recorder!.click(dx / dist, dy / dist, dist / game.cfg.moveSpeed)) {
     marker.position.copy(toWorld(target.x, target.y, 2));
     marker.visible = true;
   }
@@ -326,13 +328,14 @@ window.addEventListener("keydown", (e) => {
 });
 
 // ---------- loop ----------
-function start(m: Mode) {
+function start(m: Mode, rules: CustomRules | null = custom) {
   mode = m;
+  custom = rules;
   for (const mesh of skillMeshes.values()) scene.remove(mesh);
   skillMeshes.clear();
   const seed = (Math.random() * 2 ** 31) >>> 0;
-  game = new Game(seed);
-  recorder = new Recorder(game, seed);
+  game = new Game(seed, rulesFor(custom));
+  recorder = new Recorder(game, seed, custom);
   view = new DelayedView();
   view.push(game.snapshot());
   prevChamp = { x: game.champ.x, y: game.champ.y };
@@ -342,10 +345,11 @@ function start(m: Mode) {
   lastFrame = performance.now();
   running = true;
   $("menu").classList.add("hidden");
+  $("custom").classList.add("hidden");
   $("over").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("board").classList.add("hidden");
-  $("mode-label").textContent = m === "ai" ? t("aiPlaying") : t("you");
+  showModeLabel();
   sfx.setVolume(m === "ai" ? 0.6 : 1);
   shownLevel = 0;
   $("levelup").classList.add("hidden");
@@ -445,7 +449,7 @@ document.querySelectorAll<HTMLElement>("[data-lang]").forEach((b) =>
 onLangChange(() => {
   showCamLock();
   if (game) {
-    $("mode-label").textContent = mode === "ai" ? t("aiPlaying") : t("you");
+    showModeLabel();
     shownLevel = 0; // redraws the name tags and the skill list
   } else for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(1);
   if (!$("over").classList.contains("hidden")) $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
@@ -467,11 +471,13 @@ function finish() {
   sfx.gameOver();
   const g = game!;
   const time = g.time;
-  saveScore(mode, time);
+  if (custom) saveCustom(time);
+  else saveScore(mode, time);
   $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
   $("over-time").textContent = time.toFixed(1);
-  $("over-detail").textContent =
-    t("overDetail", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), who: mode === "ai" ? t("whoAi") : t("whoPlayer"), best: bestOf(mode).toFixed(1) });
+  $("over-detail").textContent = custom
+    ? t("customOver", { hp: custom.maxHp, speed: custom.moveSpeed, ah: custom.ahFixed < 0 ? t("grows") : custom.ahFixed })
+    : t("overDetail", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), who: mode === "ai" ? t("whoAi") : t("whoPlayer"), best: bestOf(mode).toFixed(1) });
   $("over").classList.remove("hidden");
   $("board").classList.remove("hidden");
   renderScores();
@@ -564,7 +570,7 @@ function draw(alpha: number) {
     }
 
     const hp = Math.max(ch.hp, 0);
-    $("hp-fill").style.width = `${(hp / Config.maxHp) * 100}%`;
+    $("hp-fill").style.width = `${(hp / game.cfg.maxHp) * 100}%`;
     $("hp-text").textContent = hp.toFixed(0);
     $("time").textContent = game.time.toFixed(1);
     updateLevels(game);
@@ -680,6 +686,17 @@ async function authAndSave(kind: "login" | "signup") {
 $("auth-form").addEventListener("submit", (e) => { e.preventDefault(); authAndSave("login"); });
 $("signup-btn").addEventListener("click", () => authAndSave("signup"));
 
+// custom games are saved for training (with their settings) but stay off the leaderboard
+function saveCustom(time: number) {
+  $("save-box").classList.add("hidden");
+  if (mode === "human") api("replay", { replay: recorder!.replay, time, token: account.token }).catch(() => {});
+}
+
+function showModeLabel() {
+  const base = mode === "ai" ? t("aiPlaying") : t("you");
+  $("mode-label").textContent = custom ? `${base} (${t("customLabel")})` : base;
+}
+
 function saveScore(m: Mode, time: number) {
   saveLocal(m, time);
   $("save-box").classList.add("hidden");
@@ -701,10 +718,11 @@ function saveScore(m: Mode, time: number) {
   }
 }
 
-$("play-btn").addEventListener("click", () => start("human"));
-aiBtn.addEventListener("click", () => start("ai"));
+$("play-btn").addEventListener("click", () => start("human", null));
+aiBtn.addEventListener("click", () => start("ai", null));
 $("again-btn").addEventListener("click", () => start(mode));
 $("menu-btn").addEventListener("click", () => {
+  custom = null;
   $("over").classList.add("hidden");
   $("hud").classList.add("hidden");
   $("menu").classList.remove("hidden");
@@ -713,3 +731,38 @@ $("menu-btn").addEventListener("click", () => {
 });
 renderScores();
 requestAnimationFrame(frame);
+
+// ---------- custom games: Teemo's health and speed, enemy ability haste ----------
+const DEFAULT_RULES: CustomRules = { maxHp: Config.maxHp, moveSpeed: Config.moveSpeed, ahFixed: -1 };
+let customRules: CustomRules = { ...DEFAULT_RULES };
+try { customRules = { ...DEFAULT_RULES, ...JSON.parse(localStorage.getItem("dodge-custom") || "{}") }; } catch { /* storage blocked */ }
+const hpIn = $<HTMLInputElement>("hp-in"), speedIn = $<HTMLInputElement>("speed-in");
+const ahIn = $<HTMLInputElement>("ah-in"), ahLevel = $<HTMLInputElement>("ah-level");
+
+function showCustom() {
+  hpIn.value = String(customRules.maxHp);
+  speedIn.value = String(customRules.moveSpeed);
+  ahLevel.checked = customRules.ahFixed < 0;
+  ahIn.value = String(Math.max(customRules.ahFixed, 0));
+  $("hp-val").textContent = String(customRules.maxHp);
+  $("speed-val").textContent = String(customRules.moveSpeed);
+  $("ah-val").textContent = customRules.ahFixed < 0 ? t("grows") : String(customRules.ahFixed);
+  try { localStorage.setItem("dodge-custom", JSON.stringify(customRules)); } catch { /* storage blocked */ }
+}
+hpIn.addEventListener("input", () => { customRules.maxHp = Number(hpIn.value); showCustom(); });
+speedIn.addEventListener("input", () => { customRules.moveSpeed = Number(speedIn.value); showCustom(); });
+ahIn.addEventListener("input", () => { customRules.ahFixed = Number(ahIn.value); showCustom(); });
+ahLevel.addEventListener("change", () => { customRules.ahFixed = ahLevel.checked ? -1 : Number(ahIn.value); showCustom(); });
+$("custom-reset").addEventListener("click", () => { customRules = { ...DEFAULT_RULES }; showCustom(); });
+$("custom-btn").addEventListener("click", () => {
+  showCustom();
+  $("menu").classList.add("hidden");
+  $("custom").classList.remove("hidden");
+});
+$("custom-back").addEventListener("click", () => {
+  $("custom").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+});
+$("custom-play").addEventListener("click", () => start("human", { ...customRules }));
+$("custom-ai").addEventListener("click", () => { if (session) start("ai", { ...customRules }); });
+onLangChange(() => { if (!$("custom").classList.contains("hidden")) showCustom(); });

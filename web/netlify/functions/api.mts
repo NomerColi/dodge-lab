@@ -142,7 +142,7 @@ export default async (req: Request) => {
         // the time comes from the server's replay of the game, not from the browser
         if (typeof replayId !== "string" || !REPLAY_ID.test(replayId)) return json({ error: "bad score" }, 400);
         const r = (await replays.get(replayId, { type: "json" })) as StoredReplay | null;
-        if (!r || r.scored) return json({ error: "bad score" }, 400);
+        if (!r || r.scored || r.replay.custom) return json({ error: "bad score" }, 400); // custom games stay off the board
         if (!(await checkToken(token))) return json({ error: "Please log in again" }, 401);
         await replays.setJSON(replayId, { ...r, scored: true, username: r.username ?? await checkToken(token) });
         time = r.time;

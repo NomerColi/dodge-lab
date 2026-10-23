@@ -66,6 +66,10 @@ python download_replays.py --key YOUR_KEY --out data/replays.json   # needs REPL
 python -m dodge.replay data/replays.json                            # check them, print stats
 ```
 
+Custom games (menu → Custom game: Teemo's health 50-5000, move speed 100-1000, enemy ability haste
+0-500 or the normal level-based value) are saved too, with their settings, and replay under those
+rules, but stay off the leaderboard. `bc.py` skips them unless given `--include-custom`.
+
 `dodge.replay.replay_to_examples` turns a game into one (observation, action) pair per tick, with the
 same 200-250 ms delayed view as the AI and the player's click in the AI's action format. Plan:
 behavior cloning on good games, then PPO fine-tuning from the cloned network.

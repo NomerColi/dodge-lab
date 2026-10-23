@@ -109,6 +109,7 @@ class Config:
     # difficulty: enemies gain ability haste with each level; cooldowns are divided by 1 + AH / 100
     ah_per_level: float = 12.5       # +12.5 AH per level after the first...
     ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 9
+    ah_fixed: float = -1.0           # website custom games: fixed ability haste (-1 = grows with level)
     start_level: int = 1             # training curriculum: games can start at a later enemy level
     level_interval: float = 12.0     # enemies gain a level this often (tuned so a game lasts about a minute)
     # click limits (human-like)
@@ -233,6 +234,8 @@ class Game:
     # ---------- enemies ----------
     def ability_haste(self):
         c = self.cfg
+        if c.ah_fixed >= 0:
+            return c.ah_fixed
         return min(c.ah_per_level * (self.level() - 1), c.ah_max)
 
     def haste(self):

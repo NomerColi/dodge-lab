@@ -34,3 +34,10 @@ def test_examples_one_per_tick():
     moves = [c for c in rep["clicks"] if c[1] or c[2]]
     assert (mask[:, 2] > 0).sum() == len(moves)  # every real move teaches a duration
     assert ((act[:, 3] > 0) == ((mask[:, 3] > 0) & (act[:, 3] > 0))).all()
+
+
+def test_custom_rules_replay():
+    rep, _, _ = record(5)
+    rep["custom"] = {"maxHp": 2000, "moveSpeed": 600, "ahFixed": 300}
+    g = replay_game(rep)
+    assert g.cfg.max_hp == 2000 and g.cfg.move_speed == 600 and g.ability_haste() == 300
