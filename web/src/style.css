@@ -79,4 +79,4 @@ a { color: var(--accent); }
 /* mute button in the HUD */
 .hud-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 button.icon { padding: 2px 8px; font-size: 16px; background: transparent; border: 1px solid #2a3442; }
-#mute-btn { pointer-events: auto; }
+#mute-btn, #cam-btn { pointer-events: auto; }

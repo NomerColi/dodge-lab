@@ -12,7 +12,7 @@
 
       <div id="hud" class="hidden">
         <div class="hud-left">
-          <div class="hud-top"><span id="mode-label">You</span><button id="mute-btn" class="icon" title="Sound on/off (M)">🔊</button></div>
+          <div class="hud-top"><span id="mode-label">You</span><span><button id="cam-btn" class="icon">🔒</button> <button id="mute-btn" class="icon" title="Sound on/off (M)">🔊</button></span></div>
           <div class="hp"><div id="hp-fill"></div><span id="hp-text">100</span></div>
         </div>
         <div class="hud-right">
@@ -34,7 +34,8 @@
         <p id="ai-status" class="muted small"></p>
         <div class="help small">
           <b>Controls:</b> right-click (or left-click) the ground to move there. Hold the button to keep moving
-          toward the cursor. Press <b>S</b> to stop and <b>M</b> to mute. Watch the enemies: a white ring means they are
+          toward the cursor. Press <b>S</b> to stop and <b>M</b> to mute. The camera follows Teemo; press <b>Y</b> (or 🔒)
+          to unlock it, then hold <b>Space</b> to center on him. Watch the enemies: a white ring means they are
           casting, and Ezreal shows the direction of his Q. The AI plays under human-like limits: at most 10 clicks per second
           and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).
         </div>

@@ -40,6 +40,12 @@ const grid = new THREE.GridHelper(W * 4, (W * 4) / CELL, 0x3e5c39, 0x3e5c39);
 grid.position.y = 0.5;
 scene.add(grid);
 const camOffset = new THREE.Vector3();
+// camera lock (on by default): when off, the camera stays put and only centers on
+// the champion while Space is held, like League's unlocked camera
+const camFocus = new THREE.Vector3();
+let camLocked = true;
+let spaceHeld = false;
+try { camLocked = localStorage.getItem("dodge-camlock") !== "0"; } catch { /* storage blocked */ }
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -282,9 +288,13 @@ canvas.addEventListener("mousedown", (e) => {
   humanClick(p);
 });
 window.addEventListener("mouseup", () => { holding = false; });
+window.addEventListener("keyup", (e) => { if (e.code === "Space") { spaceHeld = false; e.preventDefault(); } });
+window.addEventListener("blur", () => { spaceHeld = false; });
 canvas.addEventListener("mousemove", (e) => { cursor = screenToGame(e); });
 window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "m") toggleMute();
+  if (e.key.toLowerCase() === "y") toggleCamLock();
+  if (e.code === "Space") { spaceHeld = true; e.preventDefault(); }
   if (e.key.toLowerCase() === "s" && game && mode === "human" && game.click(0, 0, 0, false)) marker.visible = false;
 });
 
@@ -388,6 +398,19 @@ function playSounds(g: Game, wasCasting: boolean[], before: Map<number, number>,
   if (damage > 0) sfx.hit(damage);
 }
 
+function toggleCamLock() {
+  camLocked = !camLocked;
+  try { localStorage.setItem("dodge-camlock", camLocked ? "1" : "0"); } catch { /* storage blocked */ }
+  showCamLock();
+}
+function showCamLock() {
+  const b = $("cam-btn");
+  b.textContent = camLocked ? "🔒" : "🔓";
+  b.title = camLocked ? "Camera locked on Teemo (Y to unlock)" : "Camera unlocked: hold Space to center on Teemo (Y to lock)";
+}
+showCamLock();
+$("cam-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleCamLock(); (e.currentTarget as HTMLElement).blur(); });
+
 function toggleMute() {
   sfx.setMuted(!sfx.isMuted());
   $("mute-btn").textContent = sfx.isMuted() ? "🔇" : "🔊";
@@ -431,11 +454,11 @@ function draw(alpha: number) {
     const x = prevChamp.x + (ch.x - prevChamp.x) * alpha;
     const y = prevChamp.y + (ch.y - prevChamp.y) * alpha;
     champ.position.copy(toWorld(x, y));
-    // camera locked on the champion, like League's locked camera
-    camera.position.copy(champ.position).add(camOffset);
-    camera.lookAt(champ.position);
-    ground.position.set(champ.position.x, 0, champ.position.z);
-    grid.position.set(Math.round(champ.position.x / CELL) * CELL, 0.5, Math.round(champ.position.z / CELL) * CELL);
+    if (camLocked || spaceHeld || !running) camFocus.copy(champ.position);
+    camera.position.copy(camFocus).add(camOffset);
+    camera.lookAt(camFocus);
+    ground.position.set(camFocus.x, 0, camFocus.z);
+    grid.position.set(Math.round(camFocus.x / CELL) * CELL, 0.5, Math.round(camFocus.z / CELL) * CELL);
     if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
 
     const alive = new Set<number>();
