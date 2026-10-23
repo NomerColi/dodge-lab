@@ -474,6 +474,12 @@ function draw(alpha: number) {
     if (camLocked || mode === "ai" || spaceHeld || !running) camFocus.copy(champ.position);
     camera.position.copy(camFocus).add(camOffset);
     camera.lookAt(camFocus);
+    // while the button is held, the marker sits under the mouse every frame
+    if (holding && mouse && running && mode === "human") {
+      camera.updateMatrixWorld();
+      const p = screenToGame(mouse);
+      if (p) { marker.position.copy(toWorld(p.x, p.y, 2)); marker.visible = true; }
+    }
     ground.position.set(camFocus.x, 0, camFocus.z);
     grid.position.set(Math.round(camFocus.x / CELL) * CELL, 0.5, Math.round(camFocus.z / CELL) * CELL);
     if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
