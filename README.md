@@ -169,7 +169,8 @@ Current game (enemy levels + level-based ability haste). Deterministic actions, 
 | PPO from scratch on this game (`runs/ppo_levels`, 6M steps) | 48.1 s | 82.5 s | 84 |
 | Hand-coded dodger | 44.3 s | 73.8 s | 41 |
 
-The website uses `runs/ppo_curriculum`. Its observation includes the enemy level and skill rank
+The website uses `runs/bc_ppo` (see Player replays below: PPO started from a behavior-cloned policy;
+59.3 s here, 62.8 s in the browser test over 30 games). Before that it used `runs/ppo_curriculum`, whose observation includes the enemy level and skill rank
 (earlier models could not see them), and half its training games started at levels 2-9. Ezreal Q,
 the hardest skill to dodge, hit it on 17% of his casts, down from 30% for `runs/ppo_levels_ft`
 (the hand-coded dodger: 25%). In the browser (`web/tools/ai-eval.ts`, 30 games) it averaged 55.1 s.
