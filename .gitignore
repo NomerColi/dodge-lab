@@ -11,6 +11,8 @@ runs/*
 !runs/bc_scripted/
 !runs/bc_ppo/
 !runs/scratch_2m/
+!runs/bc_smart/
+!runs/bc_smart_ppo/
 web/tools/parity_trace.json
 .DS_Store
 data/

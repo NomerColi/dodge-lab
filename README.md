@@ -13,7 +13,7 @@ dodge/              Python game + training environment
   game.py           2D simulator: champion, the three skills, collisions, difficulty ramp
   env.py            Gymnasium env: 4-number action, reaction delay, click limits, rewards
   policy.py         network: shared projectile encoder + max/mean pooling (OpenAI Five style)
-  baselines.py      random agent and hand-coded dodger
+  baselines.py      random agent and hand-coded dodgers (simple and SmartDodger)
 train.py            PPO training (Stable-Baselines3 / PyTorch)
 evaluate.py         plays many games and reports survival time, damage/min, clicks/min
 export_onnx.py      exports the trained policy for the browser
@@ -35,7 +35,7 @@ web/                the website (TypeScript + Three.js + onnxruntime-web)
 python3 -m venv ~/ml-env && source ~/ml-env/bin/activate
 pip install -r requirements.txt
 pytest -q tests                                   # simulator tests
-python evaluate.py --agent scripted               # baseline
+python evaluate.py --agent scripted               # baseline (--agent smart: the stronger dodger)
 python train.py --name ppo_main --steps 3000000   # ~20-30 min on an M1 CPU
 python evaluate.py --agent ppo --model runs/ppo_main/model.zip
 python export_onnx.py --model runs/ppo_main/model.zip --out web/public/policy.onnx
@@ -93,6 +93,38 @@ Starting from the clone, PPO passed the dodger it copied within about 0.6M steps
 did slightly better than the curriculum model (58.4 s), which took about 11M steps in total
 (`runs/bc_ppo/stage2_curve.png`).
 
+### A better teacher: SmartDodger
+
+The first hand-coded dodger ignored its own reaction delay: it planned from a 200-250 ms old view
+as if no time had passed, so it thought every Ezreal Q was about 450 units further away than it was.
+`SmartDodger` (`dodge/baselines.py`) has exactly the same limits as the AI (same random 200-250 ms
+delayed view, same 100 ms click gap and click noise, and only what the AI's observation shows), but
+it plans from the moment its click actually happens, tries 16 directions x 3 walk lengths over 1.5 s,
+weighs hits by their real damage at the current enemy level, and keeps a little distance from
+circles. The delay fix is most of the gain (47 s without it). It clicks only when its current move
+would get it hit, so it is also calmer.
+
+```bash
+python bc.py --fake-scripted 200 --teacher smart --name bc_smart
+python train.py --name bc_smart_ppo --init runs/bc_smart/model.zip --steps 2000000 --envs 32 --threads 4 \
+    --lr 1e-4 --log-std -2 --critic-warmup 300000 --save-every 250000
+```
+
+Plain stage 2 (as for `bc_ppo`) made this clone worse (64.9 s -> 53.5 s): the value net starts
+untrained and the exploration noise is large, so the first PPO updates undo the clone. Training only
+the value net for the first 300k steps, with less noise and a lower learning rate, keeps it:
+
+| Agent | 50 eval games | Best | Clicks/min | 100 new games (seeds 20000+) |
+|---|---|---|---|---|
+| SmartDodger (teacher) | 68.3 s | 96.8 s | 28 | 65.3 s |
+| Clone of it (`runs/bc_smart`) | 64.9 s | 99.3 s | 31 | 63.1 s |
+| Clone + PPO, 1M-step checkpoint (`runs/bc_smart_ppo`) | 70.1 s | 95.8 s | 34 | 65.5 s |
+| Website model before (`runs/bc_ppo`) | 59.3 s | 98.6 s | 99 | 58.3 s |
+
+The checkpoint was picked on the 50 eval games, so the 100 new games are the fair comparison: about
+7 s longer than `bc_ppo` with a third of the clicks. PPO adds little on top of this clone so far;
+the clone is already about as good as its teacher.
+
 ## Run the website locally
 
 Needs Node.js 20+.
@@ -104,6 +136,9 @@ npm run dev          # game + leaderboard API at http://localhost:5173
 ```
 
 Leaderboard data from local runs is saved in `web/.blobs/`.
+
+The site works on phones too: tap or hold a finger on the ground to move, a Stop button replaces the S key, the
+camera stays locked, and in portrait the camera turns 90 degrees so the wide map fills the tall screen.
 
 Checks:
 
@@ -173,9 +208,12 @@ Current game (enemy levels + level-based ability haste). Deterministic actions, 
 | PPO before levels (`runs/ppo_enemies`, 6M steps), not retrained | 51.2 s | 79.9 s | |
 | PPO from scratch on this game (`runs/ppo_levels`, 6M steps) | 48.1 s | 82.5 s | 84 |
 | Hand-coded dodger | 44.3 s | 73.8 s | 41 |
+| SmartDodger (see Player replays) | 68.3 s | 96.8 s | 28 |
+| Clone of SmartDodger + PPO (`runs/bc_smart_ppo`) | 70.1 s | 95.8 s | 34 |
 
-The website uses `runs/bc_ppo` (see Player replays below: PPO started from a behavior-cloned policy;
-59.3 s here, 62.8 s in the browser test over 30 games). Before that it used `runs/ppo_curriculum`, whose observation includes the enemy level and skill rank
+The website uses `runs/bc_smart_ppo` (see Player replays below: a clone of SmartDodger plus PPO;
+70.1 s here, 63.4 s in the browser test over 30 games). Before that it used `runs/bc_ppo`
+(59.3 s here, 62.8 s in the browser) and before that `runs/ppo_curriculum`, whose observation includes the enemy level and skill rank
 (earlier models could not see them), and half its training games started at levels 2-9. Ezreal Q,
 the hardest skill to dodge, hit it on 17% of his casts, down from 30% for `runs/ppo_levels_ft`
 (the hand-coded dodger: 25%). In the browser (`web/tools/ai-eval.ts`, 30 games) it averaged 55.1 s.

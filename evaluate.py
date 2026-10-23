@@ -10,7 +10,7 @@ import argparse
 import numpy as np
 
 from dodge.env import DodgeEnv
-from dodge.baselines import RandomAgent, ScriptedDodger
+from dodge.baselines import RandomAgent, ScriptedDodger, SmartDodger
 
 
 def run_episodes(act_fn, env, n_games=50, seed=10_000):
@@ -39,6 +39,9 @@ def make_act_fn(agent, model_path=None, env_kwargs=None):
     if agent == "scripted":
         a = ScriptedDodger()
         return lambda obs, env: a.act(env)
+    if agent == "smart":
+        a = SmartDodger()
+        return lambda obs, env: a.act(env)
     from stable_baselines3 import PPO
     from stable_baselines3.common.vec_env import VecNormalize
     import os, pickle
@@ -58,7 +61,7 @@ def make_act_fn(agent, model_path=None, env_kwargs=None):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--agent", default="scripted", choices=["random", "scripted", "ppo"])
+    p.add_argument("--agent", default="scripted", choices=["random", "scripted", "smart", "ppo"])
     p.add_argument("--model", default=None)
     p.add_argument("--games", type=int, default=50)
     args = p.parse_args()

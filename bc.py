@@ -26,7 +26,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from dodge.baselines import ScriptedDodger
+from dodge.baselines import ScriptedDodger, SmartDodger
 from dodge.env import DodgeEnv
 from dodge.game import Game
 from dodge.policy import DodgeExtractor
@@ -34,7 +34,7 @@ from dodge.replay import load_replays, replay_game, replay_to_examples
 
 
 # ---------- fake player data: the hand-coded dodger, recorded like a website game ----------
-def record_scripted(seed):
+def record_scripted(seed, teacher="smart"):
     env = DodgeEnv(noisy_clicks=False)
     env.reset(seed=seed)
     env.game = g = Game(seed, env.cfg)
@@ -50,21 +50,21 @@ def record_scripted(seed):
         return ok
 
     g.click = click
-    agent = ScriptedDodger()
+    agent = SmartDodger() if teacher == "smart" else ScriptedDodger()
     while not g.done:
         env.step(agent.act(env))
         tick += 1
     replay = {"v": 1, "seed": seed, "clicks": clicks}
-    return {"id": f"scripted/{seed}", "replay": replay, "time": g.time, "verified": True}
+    return {"id": f"{teacher}/{seed}", "replay": replay, "time": g.time, "verified": True}
 
 
-def fake_replays(n, path):
+def fake_replays(n, path, teacher):
     with Pool(os.cpu_count()) as pool:
-        reps = pool.map(record_scripted, range(1, n + 1))
+        reps = pool.starmap(record_scripted, [(s, teacher) for s in range(1, n + 1)])
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as f:
         json.dump(reps, f)
-    print(f"recorded {n} scripted games to {path}, mean {np.mean([r['time'] for r in reps]):.1f} s")
+    print(f"recorded {n} {teacher} games to {path}, mean {np.mean([r['time'] for r in reps]):.1f} s")
     return reps
 
 
@@ -105,6 +105,8 @@ def main():
     p.add_argument("--replays", help="replays exported by download_replays.py")
     p.add_argument("--fake-scripted", type=int, default=0, metavar="N",
                    help="instead, record N games of the hand-coded dodger and clone those")
+    p.add_argument("--teacher", default="smart", choices=["smart", "scripted"],
+                   help="which hand-coded dodger --fake-scripted records")
     p.add_argument("--name", default="bc_players")
     p.add_argument("--min-time", type=float, default=30.0, help="only learn from games at least this long")
     p.add_argument("--include-custom", action="store_true",
@@ -124,7 +126,7 @@ def main():
     os.makedirs(out, exist_ok=True)
 
     if args.fake_scripted:
-        reps = fake_replays(args.fake_scripted, os.path.join("data", "scripted_replays.json"))
+        reps = fake_replays(args.fake_scripted, os.path.join("data", f"{args.teacher}_replays.json"), args.teacher)
     else:
         reps = load_replays(args.replays)
         # only games the server could replay, and that still replay the same with today's rules

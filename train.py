@@ -15,7 +15,7 @@ import time
 import numpy as np
 import torch
 from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv, VecNormalize
 
@@ -66,6 +66,14 @@ def main():
     p.add_argument("--init", help="continue training this model.zip (fine-tune) instead of starting fresh")
     p.add_argument("--subproc", action="store_true", help="run games in parallel processes")
     p.add_argument("--threads", type=int, default=0, help="limit PyTorch CPU threads (0 = default)")
+    p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--log-std", type=float, default=None,
+                   help="with --init: reset the exploration noise (log of std), e.g. -2 to explore less")
+    p.add_argument("--critic-warmup", type=int, default=0, metavar="STEPS",
+                   help="with --init: first train only the value net for this many steps, so a "
+                        "cloned policy isn't pushed around by an untrained critic")
+    p.add_argument("--save-every", type=int, default=0, metavar="STEPS",
+                   help="also save model_<steps>.zip this often (to pick the best one afterwards)")
     args = p.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -91,7 +99,7 @@ def main():
     # gamma from the look-ahead horizon: H = dt / (1 - gamma) -> 0.05 / 0.02 = 2.5 s
     model = PPO(
         "MlpPolicy", venv,
-        learning_rate=3e-4, n_steps=512, batch_size=1024, n_epochs=10,
+        learning_rate=args.lr, n_steps=512, batch_size=1024, n_epochs=10,
         gamma=0.98, gae_lambda=0.95, clip_range=0.2, ent_coef=0.01,
         policy_kwargs=dict(features_extractor_class=DodgeExtractor,
                            net_arch=dict(pi=[256, 256], vf=[256, 256]),
@@ -100,7 +108,22 @@ def main():
     )
     if args.init:
         model.set_parameters(args.init, device="cpu")
-    model.learn(args.steps, callback=Logger(os.path.join(out, "curve.csv"), args.steps))
+        if args.log_std is not None:
+            with torch.no_grad():
+                model.policy.log_std.fill_(args.log_std)
+    callbacks = [Logger(os.path.join(out, "curve.csv"), args.steps)]
+    if args.save_every:
+        callbacks.append(CheckpointCallback(max(args.save_every // args.envs, 1), out, "model", save_vecnormalize=True))
+    pol = model.policy
+    actor = (list(pol.features_extractor.parameters()) + list(pol.mlp_extractor.policy_net.parameters())
+             + list(pol.action_net.parameters()) + [pol.log_std])
+    if args.critic_warmup:
+        for prm in actor:
+            prm.requires_grad_(False)
+        model.learn(args.critic_warmup, callback=callbacks)
+        for prm in actor:
+            prm.requires_grad_(True)
+    model.learn(args.steps - args.critic_warmup, callback=callbacks, reset_num_timesteps=not args.critic_warmup)
     model.save(os.path.join(out, "model.zip"))
     venv.save(os.path.join(out, "vecnormalize.pkl"))
     print("saved to", out)
