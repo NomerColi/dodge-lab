@@ -218,6 +218,7 @@ let running = false;
 let accumulator = 0;
 let lastFrame = performance.now();
 let prevChamp = { x: W / 2, y: H / 2 };
+let prevEnemies: { x: number; y: number }[] = []; // enemy positions one tick ago, for smooth drawing
 let busy = false;
 
 // ---------- AI (ONNX in the browser) ----------
@@ -293,6 +294,7 @@ function start(m: Mode) {
   view = new DelayedView();
   view.push(game.snapshot());
   prevChamp = { x: game.champ.x, y: game.champ.y };
+  prevEnemies = game.enemies.map((e) => ({ x: e.x, y: e.y }));
   marker.visible = false;
   accumulator = 0;
   lastFrame = performance.now();
@@ -356,6 +358,7 @@ async function tick() {
     humanClick(cursor);
   }
   prevChamp = { x: g.champ.x, y: g.champ.y };
+  prevEnemies = g.enemies.map((e) => ({ x: e.x, y: e.y }));
   g.step();
   view.push(g.snapshot());
   if (g.champ.moveLeft <= 0) marker.visible = false;
@@ -430,10 +433,11 @@ function draw(alpha: number) {
         }
       }
     }
-    for (const e of game.enemies) {
+    game.enemies.forEach((e, i) => {
       const m = enemyMeshes[e.kind];
       m.visible = true;
-      m.position.copy(toWorld(e.x, e.y));
+      const p = prevEnemies[i] ?? e;
+      m.position.copy(toWorld(p.x + (e.x - p.x) * alpha, p.y + (e.y - p.y) * alpha));
       const casting = e.casting > 0;
       const cast = m.getObjectByName("cast")!;
       const turn = m.getObjectByName("turn")!;
@@ -448,7 +452,7 @@ function draw(alpha: number) {
         aim.scale.x = len;
         aim.position.set(len / 2, 3, 0);
       }
-    }
+    });
     for (const [id, m] of skillMeshes) {
       if (!alive.has(id)) { scene.remove(m); skillMeshes.delete(id); }
     }
