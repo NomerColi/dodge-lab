@@ -5,5 +5,7 @@ __pycache__/
 runs/*
 !runs/ppo_follow/
 !runs/ppo_enemies/
+!runs/ppo_levels/
+!runs/ppo_levels_ft/
 web/tools/parity_trace.json
 .DS_Store

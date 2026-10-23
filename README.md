@@ -114,20 +114,23 @@ enemies, projectiles and zones) and train a CNN on it, then compare it with the 
 
 ## Results so far
 
-PPO, 6M steps (`runs/ppo_enemies`, ~85 min on 2 cloud CPU threads), trained on the game with enemy
-champions at speed 400 but before enemy levels were added. Deterministic actions, 50 games each:
+Current game (enemy levels + level-based ability haste). Deterministic actions, the same 50 games each:
 
-| Agent | Game it was tested on | Mean survival | Best | Clicks/min |
-|---|---|---|---|---|
-| PPO (`runs/ppo_enemies`) | as trained (no levels) | 75.4 s | 120 s | 71 |
-| Hand-coded dodger | as trained (no levels) | 55.8 s | 95.4 s | 38 |
-| PPO (`runs/ppo_enemies`) | current game (enemy levels) | 66.2 s | 120 s | 69 |
-| Hand-coded dodger | current game (enemy levels) | 54.5 s (60 games) | 102.6 s | |
+| Agent | Mean survival | Best | Clicks/min |
+|---|---|---|---|
+| PPO fine-tuned (`runs/ppo_levels_ft`): `runs/ppo_enemies` + 2M steps on this game | 52.6 s | 88.6 s | 73 |
+| PPO before levels (`runs/ppo_enemies`, 6M steps), not retrained | 51.2 s | 79.9 s | |
+| PPO from scratch on this game (`runs/ppo_levels`, 6M steps) | 48.1 s | 82.5 s | 84 |
+| Hand-coded dodger | 44.3 s | 73.8 s | 41 |
 
-The agent is always moving and drifts at about 290 units/s (Teemo's speed is 370), so it keeps
-walking to make ground-targeted Ws miss. The enemies (speed 400) keep up with it, and running in one
-fixed direction alone only lasts 24-44 s, so the extra time comes from actual dodging.
-None of 30 extra games on the current game reached the 120 s cap.
+The website uses `runs/ppo_levels_ft`. Training from scratch plateaued after about 4M steps below
+the older model, which had practised on longer, easier games first (a natural curriculum), so
+fine-tuning that model worked best. The agents are always moving (the fine-tuned one drifts at about
+280 units/s, Teemo's speed is 370); the enemies (speed 400) keep up, running in one fixed direction
+alone lasts at most about 40 s, and none of 30 extra games reached the 120 s cap.
+
+On the game before levels (enemy speed 400, cooldowns at rank 1), `runs/ppo_enemies` averaged
+75.4 s (best 120 s) vs the hand-coded dodger's 55.8 s.
 
 Older runs: on the version without enemy champions, PPO (`runs/ppo_follow`) averaged 32.5 s vs the
 hand-coded dodger's 35.1 s. An earlier version had walls; the agent learned to hug the right wall

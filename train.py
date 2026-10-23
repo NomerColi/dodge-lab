@@ -3,6 +3,7 @@
 Usage:
     python train.py --name ppo_main --steps 3000000
     python train.py --name no_delay --steps 3000000 --no-delay      # ablation
+    python train.py --name ppo_ft --steps 2000000 --init runs/ppo_main/model.zip   # fine-tune
 
 Saves runs/<name>/model.zip, vecnormalize.pkl and a learning-curve CSV.
 """
@@ -60,6 +61,7 @@ def main():
     p.add_argument("--envs", type=int, default=8)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--no-delay", action="store_true", help="ablation: no reaction delay")
+    p.add_argument("--init", help="continue training this model.zip (fine-tune) instead of starting fresh")
     p.add_argument("--subproc", action="store_true", help="run games in parallel processes")
     p.add_argument("--threads", type=int, default=0, help="limit PyTorch CPU threads (0 = default)")
     args = p.parse_args()
@@ -76,7 +78,11 @@ def main():
     venv = make_vec_env(DodgeEnv, n_envs=args.envs, seed=args.seed,
                         env_kwargs=env_kwargs, vec_env_cls=vec_cls)
     # normalize rewards by their running std (observations are already scaled)
-    venv = VecNormalize(venv, norm_obs=False, norm_reward=True, gamma=0.98)
+    if args.init:
+        venv = VecNormalize.load(os.path.join(os.path.dirname(args.init), "vecnormalize.pkl"), venv)
+        venv.training = True
+    else:
+        venv = VecNormalize(venv, norm_obs=False, norm_reward=True, gamma=0.98)
 
     # gamma from the look-ahead horizon: H = dt / (1 - gamma) -> 0.05 / 0.02 = 2.5 s
     model = PPO(
@@ -88,6 +94,8 @@ def main():
                            activation_fn=torch.nn.ReLU),
         seed=args.seed, device="cpu", verbose=0,
     )
+    if args.init:
+        model.set_parameters(args.init, device="cpu")
     model.learn(args.steps, callback=Logger(os.path.join(out, "curve.csv"), args.steps))
     model.save(os.path.join(out, "model.zip"))
     venv.save(os.path.join(out, "vecnormalize.pkl"))
