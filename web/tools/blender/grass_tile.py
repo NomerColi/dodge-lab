@@ -3,7 +3,8 @@
 Run with Blender (or the `bpy` Python module):
     blender --background --python tools/blender/grass_tile.py -- public/models/grass_tile.glb
 The tile is 1 x 1 unit (the game scales it to one 100-unit grid cell): a flat
-turf square with a slightly raised, bumpy top and a few tufts of grass blades.
+square of turf whose edges match any neighbour (so the ground looks seamless,
+like League's map) and a few tufts of grass blades.
 Colors are vertex colors, so the whole tile is one mesh with one material and
 the game can draw hundreds of copies in one call.
 """
@@ -26,9 +27,9 @@ def srgb(h):
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
 
 
-SOIL = srgb(0x2A3F25)      # tile edge
-TURF = srgb(0x3B5E33)      # tile top
-TURF2 = srgb(0x436A39)
+TURF = srgb(0x3B5E33)      # ground colour at the tile's edges (so neighbours join seamlessly)
+TURF_LIGHT = srgb(0x456C3A)
+TURF_DARK = srgb(0x34552E)
 BLADE_DARK = srgb(0x3F6B2E)
 BLADE_LIGHT = srgb(0x9BCB5E)
 
@@ -36,42 +37,27 @@ bm = bmesh.new()
 colors = bm.loops.layers.float_color.new("Col")  # linear RGB
 
 
-def paint(face, col):
-    for loop in face.loops:
-        loop[colors] = (*col, 1.0)
-
-
-# ---------- turf square: a 4x4 grid top with small bumps, bevelled down to the soil ----------
-N, half, inset, top = 4, 0.5, 0.035, 0.012
-grid = []
+# ---------- turf: a flat 6x6 grid filling the whole tile ----------
+# Edge vertices all have the same height and colour, so tiles placed side by side (in any
+# rotation) meet without a visible seam, like one continuous field; the inside gets
+# soft colour blotches so the ground doesn't look flat-painted.
+N, half, top = 6, 0.5, 0.0
+grid, vcol = [], {}
 for i in range(N + 1):
     row = []
     for j in range(N + 1):
-        x = -half + inset + (1 - 2 * inset) * i / N
-        y = -half + inset + (1 - 2 * inset) * j / N
+        v = bm.verts.new((-half + i / N, -half + j / N, top))
         edge = i in (0, N) or j in (0, N)
-        z = top + (0 if edge else random.uniform(-0.004, 0.006))
-        row.append(bm.verts.new((x, y, z)))
+        t = 0.0 if edge else random.uniform(-1, 1)
+        vcol[v] = [a + (b - a) * t if t > 0 else a + (a - c) * t
+                   for a, b, c in zip(TURF, TURF_LIGHT, TURF_DARK)]
+        row.append(v)
     grid.append(row)
 for i in range(N):
     for j in range(N):
         f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
-        paint(f, random.choice((TURF, TURF2)))
-# sloped sides from the top's rim down to the full-size square at z = 0
-rim = ([grid[i][0] for i in range(N)] + [grid[N][j] for j in range(N)]
-       + [grid[i][N] for i in range(N, 0, -1)] + [grid[0][j] for j in range(N, 0, -1)])
-base = []
-for v in rim:
-    x, y = v.co.x, v.co.y
-    sx = half if abs(x) > half - inset - 1e-6 else x
-    sy = half if abs(y) > half - inset - 1e-6 else y
-    sx = math.copysign(half, x) if abs(x) >= half - inset - 1e-6 else sx
-    sy = math.copysign(half, y) if abs(y) >= half - inset - 1e-6 else sy
-    base.append(bm.verts.new((sx, sy, 0.0)))
-for k in range(len(rim)):
-    a, b = rim[k], rim[(k + 1) % len(rim)]
-    f = bm.faces.new((base[k], base[(k + 1) % len(rim)], b, a))
-    paint(f, SOIL)
+        for loop in f.loops:
+            loop[colors] = (*vcol[loop.vert], 1.0)
 
 
 # ---------- grass tufts: 3-5 bent, tapered blades each ----------
@@ -97,10 +83,9 @@ def blade(cx, cy, angle, height, lean, width):
 
 
 tufts = 0
-spots = [(-0.28, -0.22), (0.2, -0.3), (0.05, 0.12), (-0.3, 0.3), (0.32, 0.25)]
-for cx, cy in spots:
-    cx += random.uniform(-0.06, 0.06)
-    cy += random.uniform(-0.06, 0.06)
+# tufts scattered over the tile (kept away from the edges so no blade crosses into the next tile)
+for _ in range(7):
+    cx, cy = random.uniform(-0.38, 0.38), random.uniform(-0.38, 0.38)
     for _ in range(random.randint(3, 5)):
         blade(cx + random.uniform(-0.03, 0.03), cy + random.uniform(-0.03, 0.03),
               random.uniform(0, 2 * math.pi), random.uniform(0.14, 0.24),

@@ -44,8 +44,9 @@ grid.position.y = 0.5;
 scene.add(grid); // shown until the grass tiles load
 
 // low-poly grass tiles made in Blender (tools/blender/grass_tile.py): one 100 x 100
-// tile per grid cell around the camera, drawn as one instanced mesh. Each world cell
-// gets its own rotation and a checkerboard tint, so the pattern stays put as you walk.
+// tile per grid cell around the camera, drawn as one instanced mesh. The tile's edges
+// match in any rotation, so the ground looks like one seamless field; each world cell
+// keeps its own rotation, so the grass stays put as you walk.
 const TILE_COLS = 40, TILE_ROWS = 34;
 let tiles: THREE.InstancedMesh | null = null;
 let tileCell = "";
@@ -61,7 +62,7 @@ function placeTiles(focus: THREE.Vector3) {
   if (key === tileCell) return;
   tileCell = key;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const pos = new THREE.Vector3(), scale = new THREE.Vector3(CELL, CELL, CELL), color = new THREE.Color();
+  const pos = new THREE.Vector3(), scale = new THREE.Vector3(CELL, CELL, CELL);
   let n = 0;
   for (let a = 0; a < TILE_COLS; a++) {
     for (let b = 0; b < TILE_ROWS; b++) {
@@ -69,14 +70,11 @@ function placeTiles(focus: THREE.Vector3) {
       const i = ci + a - TILE_COLS / 2, j = cj + b - Math.round(TILE_ROWS * 0.6);
       const h = cellHash(i, j);
       q.setFromAxisAngle(up, (h % 4) * Math.PI / 2);
-      m.compose(pos.set(i * CELL, 0, j * CELL), q, scale);
-      tiles.setMatrixAt(n, m);
-      const k = ((i + j) & 1 ? 1.0 : 0.9) * (0.95 + ((h >>> 8) % 100) / 1000);
-      tiles.setColorAt(n++, color.setRGB(k, k, k));
+      m.compose(pos.set(i * CELL, 0.3, j * CELL), q, scale); // just above the backdrop plane
+      tiles.setMatrixAt(n++, m);
     }
   }
   tiles.instanceMatrix.needsUpdate = true;
-  tiles.instanceColor!.needsUpdate = true;
 }
 new GLTFLoader().load(`${import.meta.env.BASE_URL}models/grass_tile.glb`, (gltf) => {
   let geo: THREE.BufferGeometry | null = null;
