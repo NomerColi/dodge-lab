@@ -19,7 +19,9 @@ from collections import deque
 import gymnasium as gym
 import numpy as np
 
-from .game import Game, Config, Q, XW, MW
+import dataclasses
+
+from .game import Game, Config, Q, XW, MW, MAX_LEVEL, skill_rank
 
 MAX_SKILLS = 16          # projectile slots in the observation
 ENEMY_DIM = 6            # per enemy champion: position, casting, aim direction
@@ -37,8 +39,8 @@ def encode_observation(snap, champ, can_click, cfg):
     Layout: [self (9) + 3 enemies x 6] + [16 skill slots x 13 features]."""
     obs = np.zeros(OBS_DIM, dtype=np.float32)
     cx, cy = snap["x"], snap["y"]
-    obs[0] = 0.0                                   # unused: the camera follows the champion,
-    obs[1] = 0.0                                   # so there are no walls to know about
+    obs[0] = snap["level"] / MAX_LEVEL             # enemy level (shown on screen) and the
+    obs[1] = skill_rank(snap["level"]) / 5.0       # rank of their skills
     obs[2] = snap["hp"] / cfg.max_hp
     obs[3] = 1.0 if champ.move_left > 0 else 0.0
     obs[4] = champ.move_dx if champ.move_left > 0 else 0.0
@@ -95,7 +97,8 @@ class DodgeEnv(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, config=None, reaction_delay=(4, 5), click_cost=0.02,
-                 survive_reward=0.01, damage_scale=None, use_abort=True, noisy_clicks=True):
+                 survive_reward=0.01, damage_scale=None, use_abort=True, noisy_clicks=True,
+                 max_start_level=1):
         super().__init__()
         self.cfg = config or Config()
         self.reaction_delay = reaction_delay      # in ticks: 4-5 ticks = 200-250 ms
@@ -105,6 +108,9 @@ class DodgeEnv(gym.Env):
         self.damage_scale = 10.0 / self.cfg.max_hp if damage_scale is None else damage_scale
         self.use_abort = use_abort                # False = re-decide every tick (ablation)
         self.noisy_clicks = noisy_clicks
+        # curriculum: half the games start at a random later enemy level (up to this one),
+        # so the agent practises the hard late game more often
+        self.max_start_level = max_start_level
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32)
         self.action_space = gym.spaces.Box(-1.0, 1.0, (4,), np.float32)
         self.game = None
@@ -112,7 +118,11 @@ class DodgeEnv(gym.Env):
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
         game_seed = int(self.np_random.integers(0, 2**31 - 1))
-        self.game = Game(game_seed, self.cfg)
+        cfg = self.cfg
+        if self.max_start_level > 1 and self.np_random.random() < 0.5:
+            start = int(self.np_random.integers(2, self.max_start_level + 1))
+            cfg = dataclasses.replace(cfg, start_level=start)
+        self.game = Game(game_seed, cfg)
         self.history = deque(maxlen=max(self.reaction_delay) + 1)
         self.history.append(self.game.snapshot())
         return self._obs(), {}

@@ -109,6 +109,7 @@ class Config:
     # difficulty: enemies gain ability haste with each level; cooldowns are divided by 1 + AH / 100
     ah_per_level: float = 12.5       # +12.5 AH per level after the first...
     ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 9
+    start_level: int = 1             # training curriculum: games can start at a later enemy level
     level_interval: float = 12.0     # enemies gain a level this often (tuned so a game lasts about a minute)
     # click limits (human-like)
     min_duration: float = 0.1
@@ -238,7 +239,8 @@ class Game:
         return 1.0 + self.ability_haste() / 100.0
 
     def level(self):
-        return enemy_level(self.time, self.cfg.level_interval)
+        c = self.cfg
+        return enemy_level(self.time + (c.start_level - 1) * c.level_interval, c.level_interval)
 
     def _cooldown(self, kind):
         return skill_cooldown(kind, self.level()) / self.haste()
@@ -400,7 +402,7 @@ class Game:
         """Copy of everything the player can see (used for the reaction delay)."""
         ch = self.champ
         return {
-            "x": ch.x, "y": ch.y, "hp": ch.hp, "time": self.time,
+            "x": ch.x, "y": ch.y, "hp": ch.hp, "time": self.time, "level": self.level(),
             "skills": [(s.kind, s.x, s.y, s.dx, s.dy, s.radius, s.timer) for s in self.skills],
             "enemies": [(e.kind, e.x, e.y, e.casting, e.aim_x, e.aim_y) for e in self.enemies],
         }

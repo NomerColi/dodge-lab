@@ -44,6 +44,17 @@ Or open `code_claude1.ipynb` and run the cells in order.
 
 Ablation: `--no-delay` (no reaction delay).
 
+The website's model was trained with a level curriculum, warm-started from an earlier model:
+
+```bash
+python train.py --name ppo_curriculum --steps 3000000 --init runs/ppo_levels_ft/model.zip \
+    --curriculum 9 --envs 32 --threads 4
+```
+
+`--curriculum 9` starts half of the training games at a random enemy level from 2 to 9, so the agent
+practises the fast late-game skills without first surviving the early levels. 32 games in one process
+(`--envs 32 --threads 4`) ran about 2.2x faster than 8 games in separate processes on a 4-core machine.
+
 ## Run the website locally
 
 Needs Node.js 20+.
@@ -119,12 +130,18 @@ Current game (enemy levels + level-based ability haste). Deterministic actions, 
 
 | Agent | Mean survival | Best | Clicks/min |
 |---|---|---|---|
+| PPO level curriculum (`runs/ppo_curriculum`): `runs/ppo_levels_ft` + 3M steps, sees the enemy level | 58.4 s | 94.9 s | 70 |
 | PPO fine-tuned (`runs/ppo_levels_ft`): `runs/ppo_enemies` + 2M steps on this game | 52.6 s | 88.6 s | 73 |
 | PPO before levels (`runs/ppo_enemies`, 6M steps), not retrained | 51.2 s | 79.9 s | |
 | PPO from scratch on this game (`runs/ppo_levels`, 6M steps) | 48.1 s | 82.5 s | 84 |
 | Hand-coded dodger | 44.3 s | 73.8 s | 41 |
 
-The website uses `runs/ppo_levels_ft`. Training from scratch plateaued after about 4M steps below
+The website uses `runs/ppo_curriculum`. Its observation includes the enemy level and skill rank
+(earlier models could not see them), and half its training games started at levels 2-9. Ezreal Q,
+the hardest skill to dodge, hit it on 17% of his casts, down from 30% for `runs/ppo_levels_ft`
+(the hand-coded dodger: 25%). In the browser (`web/tools/ai-eval.ts`, 30 games) it averaged 55.1 s.
+
+Training from scratch plateaued after about 4M steps below
 the older model, which had practised on longer, easier games first (a natural curriculum), so
 fine-tuning that model scored best. The agents are always moving (the fine-tuned one drifts at about
 280 units/s, Teemo's speed is 370); the enemies (speed 400) keep up, running in one fixed direction

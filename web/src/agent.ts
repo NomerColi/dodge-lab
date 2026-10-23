@@ -1,5 +1,5 @@
 // Observation encoding and action handling: a port of dodge/env.py.
-import { Config, Game, Q, MW, type Snapshot } from "./game";
+import { Config, Game, Q, MW, MAX_LEVEL, skillRank, type Snapshot } from "./game";
 
 export const MAX_SKILLS = 16;
 export const ENEMY_DIM = 6; // per enemy champion: position, casting, aim direction
@@ -16,8 +16,8 @@ export function encodeObservation(snap: Snapshot, game: Game): Float32Array {
   const obs = new Float32Array(OBS_DIM);
   const cx = snap.x, cy = snap.y;
   const moving = ch.moveLeft > 0;
-  obs[0] = 0; // unused: the camera follows the champion, so there are no walls
-  obs[1] = 0;
+  obs[0] = snap.level / MAX_LEVEL; // enemy level (shown on screen) and the rank of their skills
+  obs[1] = skillRank(snap.level) / 5;
   obs[2] = snap.hp / cfg.maxHp;
   obs[3] = moving ? 1 : 0;
   obs[4] = moving ? ch.moveDx : 0;

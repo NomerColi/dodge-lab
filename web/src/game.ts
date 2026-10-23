@@ -76,6 +76,7 @@ export const Config = {
   qSideAngle: 0.45,
   ahPerLevel: 12.5, // +12.5 ability haste per level after the first...
   ahMax: 100.0, // ...up to 100 AH (cooldowns halved) at level 9
+  startLevel: 1, // training curriculum only (the web game always starts at level 1)
   levelInterval: 12.0,
   minDuration: 0.1,
   maxDuration: 1.0,
@@ -136,6 +137,7 @@ export interface Snapshot {
   y: number;
   hp: number;
   time: number;
+  level: number;
   skills: [number, number, number, number, number, number, number][];
   enemies: [number, number, number, number, number, number][];
 }
@@ -220,7 +222,8 @@ export class Game {
   }
 
   level(): number {
-    return enemyLevel(this.time, this.cfg.levelInterval);
+    const c = this.cfg;
+    return enemyLevel(this.time + (c.startLevel - 1) * c.levelInterval, c.levelInterval);
   }
 
   private cooldownOf(kind: number): number {
@@ -382,7 +385,7 @@ export class Game {
   snapshot(): Snapshot {
     const ch = this.champ;
     return {
-      x: ch.x, y: ch.y, hp: ch.hp, time: this.time,
+      x: ch.x, y: ch.y, hp: ch.hp, time: this.time, level: this.level(),
       skills: this.skills.map((s) => [s.kind, s.x, s.y, s.dx, s.dy, s.radius, s.timer]),
       enemies: this.enemies.map((e) => [e.kind, e.x, e.y, e.casting, e.aimX, e.aimY]),
     };

@@ -7,5 +7,6 @@ runs/*
 !runs/ppo_enemies/
 !runs/ppo_levels/
 !runs/ppo_levels_ft/
+!runs/ppo_curriculum/
 web/tools/parity_trace.json
 .DS_Store

@@ -61,6 +61,8 @@ def main():
     p.add_argument("--envs", type=int, default=8)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--no-delay", action="store_true", help="ablation: no reaction delay")
+    p.add_argument("--curriculum", type=int, default=1, metavar="LEVEL",
+                   help="half the training games start at a random enemy level up to LEVEL")
     p.add_argument("--init", help="continue training this model.zip (fine-tune) instead of starting fresh")
     p.add_argument("--subproc", action="store_true", help="run games in parallel processes")
     p.add_argument("--threads", type=int, default=0, help="limit PyTorch CPU threads (0 = default)")
@@ -73,6 +75,8 @@ def main():
     env_kwargs = {}
     if args.no_delay:
         env_kwargs["reaction_delay"] = (0, 0)
+    if args.curriculum > 1:
+        env_kwargs["max_start_level"] = args.curriculum
 
     vec_cls = SubprocVecEnv if args.subproc else DummyVecEnv
     venv = make_vec_env(DodgeEnv, n_envs=args.envs, seed=args.seed,
