@@ -135,10 +135,11 @@ function nameTag(kind: number, color: number) {
 // gold ring that grows and fades when the enemies level up
 function levelRing() {
   const ring = new THREE.Mesh(new THREE.RingGeometry(80, 95, 48),
-    new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0 }));
+    new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 4;
   ring.name = "lvup";
+  ring.visible = false;
   return ring;
 }
 
@@ -364,7 +365,9 @@ function updateLevels(g: Game) {
   const k = (performance.now() - levelUpAt) / 800;
   for (const m of enemyMeshes) {
     const ring = m.getObjectByName("lvup") as THREE.Mesh;
-    (ring.material as THREE.MeshBasicMaterial).opacity = k < 1 ? 0.9 * (1 - k) : 0;
+    // hidden between level-ups: even at opacity 0 it would cover the skill effects below it
+    ring.visible = k < 1;
+    (ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - Math.min(k, 1));
     ring.scale.setScalar(1 + 1.5 * Math.min(k, 1));
   }
 }
