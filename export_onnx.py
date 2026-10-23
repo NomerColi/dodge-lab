@@ -4,6 +4,8 @@ Usage:
     python export_onnx.py --model runs/ppo_main/model.zip --out web/public/policy.onnx
 """
 import argparse
+import datetime
+import json
 import os
 
 import numpy as np
@@ -46,6 +48,14 @@ def main():
     ref = actor(torch.from_numpy(obs)).detach().numpy()
     out = ort.InferenceSession(args.out).run(None, {"obs": obs})[0]
     print("saved", args.out, "max difference vs PyTorch:", float(np.abs(ref - out).max()))
+
+    # the website's menu shows which model it runs and when it was exported
+    info = {"model": os.path.basename(os.path.dirname(os.path.abspath(args.model))),
+            "exported": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+    info_path = os.path.splitext(args.out)[0] + ".json"
+    with open(info_path, "w") as f:
+        json.dump(info, f, indent=2)
+    print("saved", info_path, info)
 
 
 if __name__ == "__main__":

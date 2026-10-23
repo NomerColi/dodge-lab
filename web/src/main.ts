@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as ort from "onnxruntime-web/wasm";
 import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage, skillCooldown, type Skill } from "./game";
-import { t, dict, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
+import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
 import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 
@@ -256,6 +256,15 @@ ort.InferenceSession.create("policy.onnx")
   .then((s) => s.run({ obs: new ort.Tensor("float32", new Float32Array(OBS_DIM), [1, OBS_DIM]) }).then(() => s))
   .then((s) => { session = s; aiBtn.disabled = false; aiStatus.textContent = ""; })
   .catch(() => { aiStatus.dataset.state = "fail"; aiStatus.textContent = t("aiNotTrained"); });
+// when the current model was exported (written by export_onnx.py next to policy.onnx)
+let aiInfo: { model: string; exported: string } | null = null;
+function showAiInfo() {
+  if (!aiInfo) return;
+  const date = new Date(aiInfo.exported).toLocaleString(getLang() === "ko" ? "ko-KR" : "en-US",
+    { dateStyle: "medium", timeStyle: "short" });
+  $("ai-info").textContent = t("aiUpdated", { model: aiInfo.model, date });
+}
+fetch("policy.json").then((r) => (r.ok ? r.json() : null)).then((j) => { aiInfo = j; showAiInfo(); }).catch(() => {});
 
 async function aiAction(g: Game): Promise<Float32Array> {
   const obs = encodeObservation(view.get(), g);
@@ -436,6 +445,7 @@ onLangChange(() => {
     shownLevel = 0; // redraws the name tags and the skill list
   } else for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(1);
   if (!$("over").classList.contains("hidden")) $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
+  showAiInfo();
   if (!session) aiStatus.textContent = aiStatus.textContent ? t(aiStatus.dataset.state === "fail" ? "aiNotTrained" : "loadingAi") : "";
   renderScores();
 });
