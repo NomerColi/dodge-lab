@@ -70,6 +70,12 @@ python -m dodge.replay data/replays.json                            # check them
 same 200-250 ms delayed view as the AI and the player's click in the AI's action format. Plan:
 behavior cloning on good games, then PPO fine-tuning from the cloned network.
 
+Stage 1 is `bc.py` (behavior cloning: supervised learning of the player's action on each tick, using
+the same network as PPO so stage 2 can continue from it with `train.py --init`). Until enough player
+games come in, `python bc.py --fake-scripted 200 --name bc_scripted` tests it on 200 recorded games of
+the hand-coded dodger: the clone (`runs/bc_scripted`, 30 epochs, ~4 min) survives 37.4 s on the
+50 evaluation games, vs 44.3 s for the dodger it copied and 22.7 s for random actions (20 games).
+
 ## Run the website locally
 
 Needs Node.js 20+.
