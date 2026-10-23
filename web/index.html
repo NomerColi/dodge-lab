@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1117" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>Teemo, Dodge!</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -23,6 +26,7 @@
         </div>
       </div>
       <div id="levelup" class="hidden"></div>
+      <button id="stop-btn" class="touch-only hidden" data-i18n="stop">Stop</button>
 
       <div id="menu" class="panel">
         <h1 data-i18n="title">Teemo, Dodge!</h1>
@@ -36,7 +40,8 @@
         </div>
         <p id="ai-status" class="muted small"></p>
         <p id="ai-info" class="muted small"></p>
-        <div class="help small" data-i18n-html="help"></div>
+        <div class="help small mouse-only" data-i18n-html="help"></div>
+        <div class="help small touch-only" data-i18n-html="touchHelp"></div>
         <div class="legend small">
           <span><i class="sw q"></i><span data-i18n="legendQ"></span></span>
           <span><i class="sw xw"></i><span data-i18n="legendXW"></span></span>

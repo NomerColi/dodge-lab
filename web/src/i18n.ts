@@ -14,6 +14,11 @@ const en = {
     to unlock it, then hold <b>Space</b> to center on him. Watch the enemies: a white ring means they are
     casting, and Ezreal shows the direction of his Q. The AI plays under human-like limits: at most 10 clicks per second
     and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).`,
+  touchHelp: `<b>Controls:</b> tap the ground to move there, or keep your finger down to keep moving toward it.
+    <b>Stop</b> (bottom right) stops Teemo. Turning your phone sideways gives a bigger view. Watch the enemies: a white ring
+    means they are casting, and Ezreal shows the direction of his Q. The AI plays under human-like limits: at most
+    10 clicks per second and a ~0.2 s reaction delay.`,
+  stop: "Stop",
   legendQ: "Ezreal Q · 138 dmg",
   legendXW: "Xerath W · 115 dmg",
   legendMW: "Morgana W · 19-38 every 0.5 s",
@@ -91,6 +96,11 @@ const ko: typeof en = {
     고정을 풀고, <b>스페이스</b>를 누르고 있으면 티모를 화면 가운데로 맞춥니다. 적을 잘 보세요: 흰 고리는 스킬을
     시전 중이라는 뜻이고, 이즈리얼은 Q를 쏠 방향을 보여 줍니다. AI도 사람과 비슷한 제한 아래에서 플레이합니다:
     초당 최대 10번 클릭, 약 0.2초의 반응 지연 (다만 화면을 보는 대신 정확한 위치 값을 읽습니다).`,
+  touchHelp: `<b>조작법:</b> 땅을 탭하면 그곳으로 이동하고, 손가락을 대고 있으면 그쪽으로 계속 이동합니다.
+    오른쪽 아래 <b>정지</b> 버튼으로 멈춥니다. 휴대폰을 가로로 돌리면 화면이 더 크게 보입니다. 적을 잘 보세요: 흰 고리는
+    스킬을 시전 중이라는 뜻이고, 이즈리얼은 Q를 쏠 방향을 보여 줍니다. AI도 사람과 비슷한 제한 아래에서 플레이합니다:
+    초당 최대 10번 클릭, 약 0.2초의 반응 지연.`,
+  stop: "정지",
   legendQ: "이즈리얼 Q · 피해량 138",
   legendXW: "제라스 W · 피해량 115",
   legendMW: "모르가나 W · 0.5초마다 19-38",

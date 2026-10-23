@@ -13,7 +13,9 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
 #app { position: relative; width: 100%; height: 100%; }
-#view { display: block; width: 100%; height: 100%; cursor: crosshair; }
+#view { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: crosshair;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
@@ -91,3 +93,50 @@ label.check input { width: auto; margin: 0; }
 .lang { display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; }
 button.chip { padding: 3px 10px; font-size: 13px; background: transparent; border: 1px solid #2a3442; color: var(--muted); }
 button.chip.active { border-color: #4cc2ff; color: #e8eef5; }
+
+/* touch screens: tap or hold to move, a stop button instead of the S key */
+.touch-only { display: none; }
+@media (pointer: coarse) {
+  .touch-only { display: block; }
+  .mouse-only, #cam-btn { display: none; }
+}
+#stop-btn { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 4; width: 72px; height: 72px; padding: 0; border-radius: 50%; font-size: 15px;
+  background: rgba(38, 50, 65, 0.85); color: var(--text); border: 2px solid #4a5a6e; touch-action: none; }
+#stop-btn:active { background: #3a4a5e; }
+#stop-btn.hidden { display: none !important; }
+
+/* phones: a compact HUD, and the menu and leaderboard scroll as one page */
+@media (max-width: 700px), (max-height: 520px) {
+  #hud { padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left));
+    font-size: 12px; gap: 6px; }
+  .hud-left, .hud-right { padding: 6px 8px; border-radius: 8px; }
+  #mode-label { margin-bottom: 4px; }
+  .hp { width: 110px; height: 14px; }
+  #hp-text { font-size: 11px; line-height: 14px; }
+  #skill-ranks { display: none; }
+  button.icon { font-size: 13px; padding: 1px 6px; }
+  #levelup { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+
+  #app:has(#menu:not(.hidden)), #app:has(#over:not(.hidden)), #app:has(#custom:not(.hidden)) {
+    overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
+  #over { order: -1; }                                    /* result first, leaderboard below it */
+  #app:has(#over:not(.hidden)) #hud { display: none; }   /* the result panel shows the time */
+  .panel, .side { flex-shrink: 0; z-index: 1; }   /* order: -1 would otherwise paint it under the canvas */
+  #app:has(#menu:not(.hidden)) #view, #app:has(#over:not(.hidden)) #view, #app:has(#custom:not(.hidden)) #view {
+    position: fixed; }
+  .panel, #app:has(#menu:not(.hidden)) .side, #app:has(#over:not(.hidden)) .side {
+    position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none;
+    width: auto; max-width: 560px; max-height: none; overflow: visible;
+    margin: calc(12px + env(safe-area-inset-top)) auto 12px; margin-left: max(12px, env(safe-area-inset-left));
+    margin-right: max(12px, env(safe-area-inset-right)); padding: 16px; }
+  .panel h1 { font-size: 22px; }
+  .panel h2 { margin-top: 14px; }
+  .buttons { margin: 12px 0 6px; gap: 8px; }
+  button { padding: 10px 14px; }
+  .side { padding: 14px 16px; }
+}
+@media (min-width: 600px) and (max-height: 520px) {
+  /* landscape phone: center the panels */
+  .panel, #app:has(#menu:not(.hidden)) .side, #app:has(#over:not(.hidden)) .side { margin-left: auto; margin-right: auto; width: min(560px, calc(100% - 24px)); }
+}

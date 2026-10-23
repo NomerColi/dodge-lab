@@ -101,12 +101,14 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  // tilted camera like League's; move it back until the whole map fits on screen
+  // tilted camera like League's; move it back until the whole map fits on screen.
+  // On a tall (portrait) screen the camera turns 90 degrees, so the wide map runs up and down
   const tilt = THREE.MathUtils.degToRad(56);
+  const turn = h > w * 1.1 ? Math.PI / 2 : 0;
   const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => new THREE.Vector3(a * W / 2, 0, b * H / 2));
   let dist = H * 1.5;
   for (let i = 0; i < 8; i++) {
-    camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+    camera.position.set(Math.sin(turn) * Math.cos(tilt) * dist, Math.sin(tilt) * dist, Math.cos(turn) * Math.cos(tilt) * dist);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     const extent = Math.max(...corners.map((c) => {
@@ -353,25 +355,47 @@ function humanClick(target: { x: number; y: number }) {
   }
 }
 
+// pointer events cover the mouse, touch screens and pens: a tap moves there,
+// and holding a finger down keeps moving toward it like holding the mouse button
+let activePointer: number | null = null;
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-canvas.addEventListener("mousedown", (e) => {
+canvas.addEventListener("pointerdown", (e) => {
+  if (activePointer !== null && e.pointerId !== activePointer) return;   // ignore a second finger
   const p = screenToGame(e);
   if (!p) return;
+  e.preventDefault();
+  activePointer = e.pointerId;
+  canvas.setPointerCapture?.(e.pointerId);
   holding = true;
   mouse = { clientX: e.clientX, clientY: e.clientY };
   if (game && running && mode === "human") sfx.moveClick();
   humanClick(p);
 });
-window.addEventListener("mouseup", () => { holding = false; });
+function release(e: PointerEvent) {
+  if (activePointer !== null && e.pointerId !== activePointer) return;
+  activePointer = null;
+  holding = false;
+}
+window.addEventListener("pointerup", release);
+window.addEventListener("pointercancel", release);
 window.addEventListener("keyup", (e) => { if (e.code === "Space") { spaceHeld = false; e.preventDefault(); } });
 window.addEventListener("blur", () => { spaceHeld = false; });
-canvas.addEventListener("mousemove", (e) => { mouse = { clientX: e.clientX, clientY: e.clientY }; });
+canvas.addEventListener("pointermove", (e) => {
+  if (activePointer === null || e.pointerId === activePointer) mouse = { clientX: e.clientX, clientY: e.clientY };
+});
 window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "m") toggleMute();
   if (e.key.toLowerCase() === "y") toggleCamLock();
   if (e.code === "Space") { spaceHeld = true; e.preventDefault(); }
-  if (e.key.toLowerCase() === "s" && game && mode === "human" && recorder!.click(0, 0, 0)) marker.visible = false;
+  if (e.key.toLowerCase() === "s") stopMoving();
 });
+function stopMoving() {
+  if (game && running && mode === "human" && recorder!.click(0, 0, 0)) marker.visible = false;
+}
+// touch screens have no S key or Space: a stop button instead, and the camera stays locked
+const touchScreen = window.matchMedia("(pointer: coarse)").matches;
+if (touchScreen) camLocked = true;
+$("stop-btn").addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); stopMoving(); });
 
 // ---------- loop ----------
 function start(m: Mode, rules: CustomRules | null = custom) {
@@ -394,6 +418,7 @@ function start(m: Mode, rules: CustomRules | null = custom) {
   $("custom").classList.add("hidden");
   $("over").classList.add("hidden");
   $("hud").classList.remove("hidden");
+  $("stop-btn").classList.toggle("hidden", m !== "human");
   $("board").classList.add("hidden");
   showModeLabel();
   sfx.setVolume(m === "ai" ? 0.6 : 1);
@@ -514,6 +539,7 @@ $("mute-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMute
 
 function finish() {
   running = false;
+  $("stop-btn").classList.add("hidden");
   sfx.gameOver();
   const g = game!;
   const time = g.time;
@@ -772,6 +798,7 @@ $("menu-btn").addEventListener("click", () => {
   custom = null;
   $("over").classList.add("hidden");
   $("hud").classList.add("hidden");
+  $("stop-btn").classList.add("hidden");
   $("menu").classList.remove("hidden");
   $("board").classList.remove("hidden");
   renderScores();
