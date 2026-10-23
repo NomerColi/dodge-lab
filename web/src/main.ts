@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import * as ort from "onnxruntime-web/wasm";
 import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage, skillCooldown, type Skill } from "./game";
+import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 
 const W = Config.width, H = Config.height;
@@ -277,11 +278,13 @@ canvas.addEventListener("mousedown", (e) => {
   if (!p) return;
   holding = true;
   cursor = p;
+  if (game && running && mode === "human") sfx.moveClick();
   humanClick(p);
 });
 window.addEventListener("mouseup", () => { holding = false; });
 canvas.addEventListener("mousemove", (e) => { cursor = screenToGame(e); });
 window.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "m") toggleMute();
   if (e.key.toLowerCase() === "s" && game && mode === "human" && game.click(0, 0, 0, false)) marker.visible = false;
 });
 
@@ -304,6 +307,7 @@ function start(m: Mode) {
   $("hud").classList.remove("hidden");
   $("board").classList.add("hidden");
   $("mode-label").textContent = m === "ai" ? "AI playing" : "You";
+  sfx.setVolume(m === "ai" ? 0.6 : 1);
   shownLevel = 0;
   $("levelup").classList.add("hidden");
 }
@@ -320,6 +324,7 @@ function updateLevels(g: Game) {
     for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(lv);
     if (shownLevel) {
       levelUpAt = performance.now();
+      sfx.levelUp();
       const toast = $("levelup");
       toast.textContent = skillRank(lv) > prevRank
         ? `Enemies reached level ${lv}: skills are now rank ${skillRank(lv)}`
@@ -359,14 +364,40 @@ async function tick() {
   }
   prevChamp = { x: g.champ.x, y: g.champ.y };
   prevEnemies = g.enemies.map((e) => ({ x: e.x, y: e.y }));
-  g.step();
+  const wasCasting = g.enemies.map((e) => e.casting > 0);
+  const before = new Map(g.skills.map((s) => [s.id, s.kind]));
+  const damage = g.step();
   view.push(g.snapshot());
+  playSounds(g, wasCasting, before, damage);
   if (g.champ.moveLeft <= 0) marker.visible = false;
   if (g.done) finish();
 }
 
+// sound effects for what happened during one tick
+function playSounds(g: Game, wasCasting: boolean[], before: Map<number, number>, damage: number) {
+  g.enemies.forEach((e, i) => { if (e.casting > 0 && !wasCasting[i]) sfx.castCue(e.kind); });
+  const now = new Set<number>();
+  for (const s of g.skills) {
+    now.add(s.id);
+    if (before.has(s.id)) continue;
+    if (s.kind === Q) sfx.qShot();
+    else if (s.kind === XW) sfx.xerathCharge(Config.xwDelay);
+    else sfx.morganaLand();
+  }
+  for (const [id, kind] of before) if (!now.has(id) && kind === XW) sfx.xerathBoom();
+  if (damage > 0) sfx.hit(damage);
+}
+
+function toggleMute() {
+  sfx.setMuted(!sfx.isMuted());
+  $("mute-btn").textContent = sfx.isMuted() ? "🔇" : "🔊";
+}
+$("mute-btn").textContent = sfx.isMuted() ? "🔇" : "🔊";
+$("mute-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMute(); (e.currentTarget as HTMLElement).blur(); });
+
 function finish() {
   running = false;
+  sfx.gameOver();
   const g = game!;
   const t = g.time;
   saveScore(mode, t);

@@ -75,3 +75,8 @@ a { color: var(--accent); }
   padding: 10px 18px; font-weight: 600; animation: lvfade 2.2s ease-out forwards; }
 @keyframes lvfade { 0% { opacity: 0; transform: translate(-50%, 8px); } 10% { opacity: 1; transform: translate(-50%, 0); }
   75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* mute button in the HUD */
+.hud-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+button.icon { padding: 2px 8px; font-size: 16px; background: transparent; border: 1px solid #2a3442; }
+#mute-btn { pointer-events: auto; }
