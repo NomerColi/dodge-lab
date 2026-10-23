@@ -256,9 +256,11 @@ async function aiAction(g: Game): Promise<Float32Array> {
 const raycaster = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let holding = false;
-let cursor: { x: number; y: number } | null = null;
+// last mouse position on screen; the world point under it is recomputed every tick,
+// since the camera moves while the button is held
+let mouse: { clientX: number; clientY: number } | null = null;
 
-function screenToGame(ev: MouseEvent) {
+function screenToGame(ev: { clientX: number; clientY: number }) {
   const rect = canvas.getBoundingClientRect();
   const ndc = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1,
     -((ev.clientY - rect.top) / rect.height) * 2 + 1);
@@ -286,14 +288,14 @@ canvas.addEventListener("mousedown", (e) => {
   const p = screenToGame(e);
   if (!p) return;
   holding = true;
-  cursor = p;
+  mouse = { clientX: e.clientX, clientY: e.clientY };
   if (game && running && mode === "human") sfx.moveClick();
   humanClick(p);
 });
 window.addEventListener("mouseup", () => { holding = false; });
 window.addEventListener("keyup", (e) => { if (e.code === "Space") { spaceHeld = false; e.preventDefault(); } });
 window.addEventListener("blur", () => { spaceHeld = false; });
-canvas.addEventListener("mousemove", (e) => { cursor = screenToGame(e); });
+canvas.addEventListener("mousemove", (e) => { mouse = { clientX: e.clientX, clientY: e.clientY }; });
 window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "m") toggleMute();
   if (e.key.toLowerCase() === "y") toggleCamLock();
@@ -371,8 +373,9 @@ async function tick() {
   const g = game!;
   if (mode === "ai" && session) {
     applyAction(g, await aiAction(g));
-  } else if (holding && cursor && g.canClick() && g.champ.sinceClick >= 0.1) {
-    humanClick(cursor);
+  } else if (holding && mouse && g.canClick() && g.champ.sinceClick >= 0.1) {
+    const p = screenToGame(mouse);
+    if (p) humanClick(p);
   }
   prevChamp = { x: g.champ.x, y: g.champ.y };
   prevEnemies = g.enemies.map((e) => ({ x: e.x, y: e.y }));
