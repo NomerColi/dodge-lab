@@ -80,3 +80,8 @@ a { color: var(--accent); }
 .hud-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 button.icon { padding: 2px 8px; font-size: 16px; background: transparent; border: 1px solid #2a3442; }
 #mute-btn, #cam-btn { pointer-events: auto; }
+
+/* language choice in the menu */
+.lang { display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; }
+button.chip { padding: 3px 10px; font-size: 13px; background: transparent; border: 1px solid #2a3442; color: var(--muted); }
+button.chip.active { border-color: #4cc2ff; color: #e8eef5; }

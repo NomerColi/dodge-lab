@@ -12,71 +12,65 @@
 
       <div id="hud" class="hidden">
         <div class="hud-left">
-          <div class="hud-top"><span id="mode-label">You</span><span><button id="cam-btn" class="icon">🔒</button> <button id="mute-btn" class="icon" title="Sound on/off (M)">🔊</button></span></div>
+          <div class="hud-top"><span id="mode-label" data-i18n="you">You</span><span><button id="cam-btn" class="icon">🔒</button> <button id="mute-btn" class="icon" data-i18n-title="muteTitle">🔊</button></span></div>
           <div class="hp"><div id="hp-fill"></div><span id="hp-text">100</span></div>
         </div>
         <div class="hud-right">
-          <div><span class="muted">Time</span> <b id="time">0.0</b> s</div>
-          <div><span class="muted">Clicks/min</span> <b id="cpm">0</b></div>
-          <div><span class="muted">Enemy level</span> <b id="enemy-lv">1</b> <span class="muted">AH</span> <b id="enemy-ah">0</b> <span class="muted small">(next in <span id="next-lv">12 s</span>)</span></div>
+          <div><span class="muted" data-i18n="time">Time</span> <b id="time">0.0</b> s</div>
+          <div><span class="muted" data-i18n="cpm">Clicks/min</span> <b id="cpm">0</b></div>
+          <div><span class="muted" data-i18n="enemyLevel">Enemy level</span> <b id="enemy-lv">1</b> <span class="muted" data-i18n="ah">AH</span> <b id="enemy-ah">0</b> <span class="muted small">(<span data-i18n="nextIn">next in</span> <span id="next-lv">12 s</span>)</span></div>
           <div id="skill-ranks" class="small"></div>
         </div>
       </div>
       <div id="levelup" class="hidden"></div>
 
       <div id="menu" class="panel">
-        <h1>Teemo, Dodge!</h1>
-        <p class="muted">Dodge Ezreal Q, Xerath W and Morgana W. Survive as long as you can.</p>
+        <h1 data-i18n="title">Teemo, Dodge!</h1>
+        <p class="muted" data-i18n="tagline"></p>
+        <div class="lang small"><span class="muted" data-i18n="langLabel">Language</span>
+          <button class="chip" data-lang="en">English</button><button class="chip" data-lang="ko">한국어</button></div>
         <div class="buttons">
-          <button id="play-btn">Play</button>
-          <button id="ai-btn" class="secondary">Watch the AI</button>
+          <button id="play-btn" data-i18n="play">Play</button>
+          <button id="ai-btn" class="secondary" data-i18n="watchAi">Watch the AI</button>
         </div>
         <p id="ai-status" class="muted small"></p>
-        <div class="help small">
-          <b>Controls:</b> right-click (or left-click) the ground to move there. Hold the button to keep moving
-          toward the cursor. Press <b>S</b> to stop and <b>M</b> to mute. The camera follows Teemo; press <b>Y</b> (or 🔒)
-          to unlock it, then hold <b>Space</b> to center on him. Watch the enemies: a white ring means they are
-          casting, and Ezreal shows the direction of his Q. The AI plays under human-like limits: at most 10 clicks per second
-          and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).
-        </div>
+        <div class="help small" data-i18n-html="help"></div>
         <div class="legend small">
-          <span><i class="sw q"></i>Ezreal Q · 138 dmg</span>
-          <span><i class="sw xw"></i>Xerath W · 115 dmg</span>
-          <span><i class="sw mw"></i>Morgana W · 19-38 every 0.5 s</span>
+          <span><i class="sw q"></i><span data-i18n="legendQ"></span></span>
+          <span><i class="sw xw"></i><span data-i18n="legendXW"></span></span>
+          <span><i class="sw mw"></i><span data-i18n="legendMW"></span></span>
         </div>
-        <p class="muted small">Enemies gain a level every 12 s. Their skills rank up at levels 4, 5, 7 and 9
-          (League wiki values), and they gain 12.5 ability haste per level up to 100 at level 9, so damage
-          goes up and cooldowns come down. Values above are at level 1.</p>
+        <p class="muted small" data-i18n="levelNote"></p>
       </div>
 
       <aside id="board" class="side">
-        <h2>Leaderboard</h2>
-        <h3>Top 10 players</h3>
+        <h2 data-i18n="leaderboard">Leaderboard</h2>
+        <h3 data-i18n="top10">Top 10 players</h3>
         <table id="players"></table>
-        <h3>Top 3 AI runs</h3>
+        <h3 data-i18n="top3ai">Top 3 AI runs</h3>
         <table id="ai-runs"></table>
         <p id="account-line" class="muted small"></p>
       </aside>
 
       <div id="over" class="panel hidden">
         <h1 id="over-title">Game over</h1>
-        <p class="big"><b id="over-time">0.0</b> s survived</p>
+        <p class="big"><b id="over-time">0.0</b> <span data-i18n="survived">s survived</span></p>
         <p id="over-detail" class="muted"></p>
         <div id="save-box" class="hidden">
-          <p id="save-msg" class="small">Want your time on the leaderboard? Log in or create an account.</p>
+          <p id="save-msg" class="small"></p>
           <form id="auth-form">
-            <input id="username" placeholder="Username" autocomplete="username" maxlength="16" />
-            <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" />
+            <input id="username" data-i18n-ph="username" autocomplete="username" maxlength="16" />
+            <input id="password" type="password" data-i18n-ph="password" autocomplete="current-password" />
             <div class="buttons">
-              <button type="submit" id="login-btn">Log in &amp; save</button>
-              <button type="button" id="signup-btn" class="secondary">Create account &amp; save</button>
+              <button type="submit" id="login-btn" data-i18n="loginSave"></button>
+              <button type="button" id="signup-btn" class="secondary" data-i18n="signupSave"></button>
             </div>
           </form>
           <p id="auth-error" class="error small"></p>
         </div>
         <div class="buttons">
-          <button id="again-btn">Play again</button>
-          <button id="menu-btn" class="secondary">Menu</button>
+          <button id="again-btn" data-i18n="playAgain"></button>
+          <button id="menu-btn" class="secondary" data-i18n="menu"></button>
         </div>
       </div>
     </div>

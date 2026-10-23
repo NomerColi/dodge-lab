@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import * as ort from "onnxruntime-web/wasm";
 import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage, skillCooldown, type Skill } from "./game";
+import { t, dict, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
 import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 
@@ -99,7 +100,7 @@ scene.add(marker);
 const ENEMY_COLORS = [0xffc94d, 0x6aa8ff, 0xb06cff];
 
 // name tag with a level badge, like the level number next to a League health bar
-function nameTag(name: string, color: number) {
+function nameTag(kind: number, color: number) {
   const c = document.createElement("canvas");
   c.width = 320; c.height = 64;
   const tex = new THREE.CanvasTexture(c);
@@ -108,6 +109,7 @@ function nameTag(name: string, color: number) {
   sprite.position.y = 200;
   sprite.name = "tag";
   sprite.userData.draw = (level: number) => {
+    const name = dict().names[kind];
     const ctx = c.getContext("2d")!;
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.fillStyle = "rgba(0,0,0,0.75)";
@@ -140,7 +142,7 @@ function levelRing() {
   return ring;
 }
 
-const enemyMeshes = ENEMY_NAMES.map((name, k) => {
+const enemyMeshes = ENEMY_NAMES.map((_name, k) => {
   const g = new THREE.Group();
   const color = ENEMY_COLORS[k];
   const body = new THREE.Mesh(new THREE.CylinderGeometry(36, 44, 120, 20),
@@ -165,7 +167,7 @@ const enemyMeshes = ENEMY_NAMES.map((name, k) => {
   const turn = new THREE.Group(); // rotates the aim line on the ground
   turn.name = "turn";
   turn.add(aim);
-  g.add(body, head, foot, cast, turn, nameTag(name, color), levelRing());
+  g.add(body, head, foot, cast, turn, nameTag(k, color), levelRing());
   g.visible = false;
   scene.add(g);
   return g;
@@ -236,12 +238,13 @@ let session: ort.InferenceSession | null = null;
 const aiBtn = $<HTMLButtonElement>("ai-btn");
 const aiStatus = $("ai-status");
 aiBtn.disabled = true;
-aiStatus.textContent = "Loading the AI model...";
+applyStatic();
+aiStatus.textContent = t("loadingAi");
 ort.InferenceSession.create("policy.onnx")
   // a test run catches a model trained on an older version of the game
   .then((s) => s.run({ obs: new ort.Tensor("float32", new Float32Array(OBS_DIM), [1, OBS_DIM]) }).then(() => s))
   .then((s) => { session = s; aiBtn.disabled = false; aiStatus.textContent = ""; })
-  .catch(() => { aiStatus.textContent = "The AI hasn't been trained on this version of the game yet."; });
+  .catch(() => { aiStatus.dataset.state = "fail"; aiStatus.textContent = t("aiNotTrained"); });
 
 async function aiAction(g: Game): Promise<Float32Array> {
   const obs = encodeObservation(view.get(), g);
@@ -316,7 +319,7 @@ function start(m: Mode) {
   $("over").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("board").classList.add("hidden");
-  $("mode-label").textContent = m === "ai" ? "AI playing" : "You";
+  $("mode-label").textContent = m === "ai" ? t("aiPlaying") : t("you");
   sfx.setVolume(m === "ai" ? 0.6 : 1);
   shownLevel = 0;
   $("levelup").classList.add("hidden");
@@ -325,7 +328,6 @@ function start(m: Mode) {
 // ---------- enemy levels ----------
 let shownLevel = 0;
 let levelUpAt = -1e9;
-const SKILL_LABELS = ["Ezreal Q", "Xerath W", "Morgana W"];
 
 function updateLevels(g: Game) {
   const lv = g.level();
@@ -337,8 +339,8 @@ function updateLevels(g: Game) {
       sfx.levelUp();
       const toast = $("levelup");
       toast.textContent = skillRank(lv) > prevRank
-        ? `Enemies reached level ${lv}: skills are now rank ${skillRank(lv)}`
-        : `Enemies reached level ${lv}`;
+        ? t("levelUpRank", { lv, rank: skillRank(lv) })
+        : t("levelUp", { lv });
       toast.classList.remove("hidden");
       toast.style.animation = "none";
       void toast.offsetWidth; // restart the fade animation
@@ -350,8 +352,8 @@ function updateLevels(g: Game) {
     $("enemy-ah").textContent = g.abilityHaste().toFixed(1).replace(/\.0$/, "");
     $("skill-ranks").innerHTML = [Q, XW, MW].map((k) => {
       const dmg = skillDamage(k, lv);
-      const text = k === MW ? `${dmg.toFixed(0)}-${(2 * dmg).toFixed(0)}/tick` : `${dmg.toFixed(0)} dmg`;
-      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${SKILL_LABELS[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${(skillCooldown(k, lv) / g.haste()).toFixed(1)} s</div>`;
+      const text = k === MW ? t("perTick", { a: dmg.toFixed(0), b: (2 * dmg).toFixed(0) }) : t("dmg", { n: dmg.toFixed(0) });
+      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${dict().skills[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${(skillCooldown(k, lv) / g.haste()).toFixed(1)} s</div>`;
     }).join("");
   }
   const next = lv < MAX_LEVEL ? (lv * g.cfg.levelInterval - g.time).toFixed(0) + " s" : "max";
@@ -406,9 +408,21 @@ function toggleCamLock() {
 function showCamLock() {
   const b = $("cam-btn");
   b.textContent = camLocked ? "🔒" : "🔓";
-  b.title = camLocked ? "Camera locked on Teemo (Y to unlock)" : "Camera unlocked: hold Space to center on Teemo (Y to lock)";
+  b.title = camLocked ? t("camLocked") : t("camUnlocked");
 }
 showCamLock();
+document.querySelectorAll<HTMLElement>("[data-lang]").forEach((b) =>
+  b.addEventListener("click", () => setLang(b.dataset.lang as Lang)));
+onLangChange(() => {
+  showCamLock();
+  if (game) {
+    $("mode-label").textContent = mode === "ai" ? t("aiPlaying") : t("you");
+    shownLevel = 0; // redraws the name tags and the skill list
+  } else for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(1);
+  if (!$("over").classList.contains("hidden")) $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
+  if (!session) aiStatus.textContent = aiStatus.textContent ? t(aiStatus.dataset.state === "fail" ? "aiNotTrained" : "loadingAi") : "";
+  renderScores();
+});
 $("cam-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleCamLock(); (e.currentTarget as HTMLElement).blur(); });
 
 function toggleMute() {
@@ -422,12 +436,12 @@ function finish() {
   running = false;
   sfx.gameOver();
   const g = game!;
-  const t = g.time;
-  saveScore(mode, t);
-  $("over-title").textContent = mode === "ai" ? "The AI went down" : "Game over";
-  $("over-time").textContent = t.toFixed(1);
+  const time = g.time;
+  saveScore(mode, time);
+  $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
+  $("over-time").textContent = time.toFixed(1);
   $("over-detail").textContent =
-    `${(g.clicks / Math.max(t, 1e-6) * 60).toFixed(0)} clicks per minute · best ${mode === "ai" ? "AI" : "player"} time ${bestOf(mode).toFixed(1)} s`;
+    t("overDetail", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), who: mode === "ai" ? t("whoAi") : t("whoPlayer"), best: bestOf(mode).toFixed(1) });
   $("over").classList.remove("hidden");
   $("board").classList.remove("hidden");
   renderScores();
@@ -454,7 +468,7 @@ function draw(alpha: number) {
     const x = prevChamp.x + (ch.x - prevChamp.x) * alpha;
     const y = prevChamp.y + (ch.y - prevChamp.y) * alpha;
     champ.position.copy(toWorld(x, y));
-    if (camLocked || spaceHeld || !running) camFocus.copy(champ.position);
+    if (camLocked || mode === "ai" || spaceHeld || !running) camFocus.copy(champ.position);
     camera.position.copy(camFocus).add(camOffset);
     camera.lookAt(camFocus);
     ground.position.set(camFocus.x, 0, camFocus.z);
@@ -563,7 +577,7 @@ function bestOf(m: Mode) {
 
 async function renderScores() {
   const me = account.name;
-  $("account-line").innerHTML = me ? `Logged in as <b>${escapeHtml(me)}</b> · <a href="#" id="logout">log out</a>` : "";
+  $("account-line").innerHTML = me ? t("loggedInAs", { name: escapeHtml(me) }) : "";
   $("logout")?.addEventListener("click", (e) => { e.preventDefault(); account.set(null, null); renderScores(); });
   const row = (rank: number, name: string, time: number, cls = "") =>
     `<tr><td class="rank">${rank}.</td><td class="${cls}">${name}</td><td>${time.toFixed(1)} s</td></tr>`;
@@ -571,18 +585,18 @@ async function renderScores() {
   try {
     const b: Board = await api("leaderboard");
     $("players").innerHTML = b.players.map((p, i) =>
-      row(i + 1, `${escapeHtml(p.username)} <span class="muted small">(${p.games} games)</span>`, p.best, p.username === me ? "me" : ""),
-    ).join("") || empty("No players yet. Be the first!");
+      row(i + 1, `${escapeHtml(p.username)} <span class="muted small">${t("games", { n: p.games })}</span>`, p.best, p.username === me ? "me" : ""),
+    ).join("") || empty(t("noPlayers"));
     $("ai-runs").innerHTML = b.ai.top.map((r, i) =>
       row(i + 1, `🤖 AI <span class="muted small">${new Date(r.date).toLocaleDateString()}</span>`, r.time),
-    ).join("") || empty("The AI hasn't played yet");
+    ).join("") || empty(t("aiNotPlayed"));
   } catch {
     // offline: show this device's own runs
     const local = loadScores();
     const runs = (m: Mode, n: number) => local.filter((s) => s.mode === m).slice(0, n);
-    $("players").innerHTML = empty("Online leaderboard unavailable, showing this device.") +
-      (runs("human", 10).map((s, i) => row(i + 1, "🧑 You", s.time)).join("") || empty("No games yet"));
-    $("ai-runs").innerHTML = runs("ai", 3).map((s, i) => row(i + 1, "🤖 AI", s.time)).join("") || empty("No AI games yet");
+    $("players").innerHTML = empty(t("offline")) +
+      (runs("human", 10).map((s, i) => row(i + 1, t("youRow"), s.time)).join("") || empty(t("noGames")));
+    $("ai-runs").innerHTML = runs("ai", 3).map((s, i) => row(i + 1, "🤖 AI", s.time)).join("") || empty(t("noAiGames"));
   }
 }
 
@@ -593,7 +607,7 @@ function escapeHtml(s: string) {
 async function postHuman(time: number) {
   try {
     const r = await api("score", { mode: "human", time, token: account.token });
-    $("save-msg").textContent = `Saved! Your best is ${r.best.toFixed(1)} s.`;
+    $("save-msg").textContent = t("saved", { best: r.best.toFixed(1) });
     $("auth-form").classList.add("hidden");
     pendingTime = null;
     renderScores();
@@ -606,7 +620,7 @@ async function postHuman(time: number) {
 function showAuth(error = "") {
   $("save-box").classList.remove("hidden");
   $("auth-form").classList.remove("hidden");
-  $("save-msg").textContent = "Want your time on the leaderboard? Log in or create an account.";
+  $("save-msg").textContent = t("saveAsk");
   $("auth-error").textContent = error;
 }
 
@@ -636,7 +650,7 @@ function saveScore(m: Mode, time: number) {
   if (account.token) {
     $("save-box").classList.remove("hidden");
     $("auth-form").classList.add("hidden");
-    $("save-msg").textContent = "Saving to the leaderboard...";
+    $("save-msg").textContent = t("saving");
     postHuman(time);
   } else {
     showAuth();
