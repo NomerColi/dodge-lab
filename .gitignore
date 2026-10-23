@@ -9,6 +9,8 @@ runs/*
 !runs/ppo_levels_ft/
 !runs/ppo_curriculum/
 !runs/bc_scripted/
+!runs/bc_ppo/
+!runs/scratch_2m/
 web/tools/parity_trace.json
 .DS_Store
 data/

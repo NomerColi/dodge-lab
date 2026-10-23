@@ -76,6 +76,18 @@ games come in, `python bc.py --fake-scripted 200 --name bc_scripted` tests it on
 the hand-coded dodger: the clone (`runs/bc_scripted`, 30 epochs, ~4 min) survives 37.4 s on the
 50 evaluation games, vs 44.3 s for the dodger it copied and 22.7 s for random actions (20 games).
 
+Stage 2 continues the clone with PPO (`python train.py --name bc_ppo --init runs/bc_scripted/model.zip
+--steps 2000000 --envs 32 --threads 4`). With the same 2M steps and settings:
+
+| Start | Mean survival (50 eval games) | Clicks/min | Training curve first above 45 s |
+|---|---|---|---|
+| Behavior-cloned dodger (`runs/bc_ppo`) | 59.3 s | 99 | ~0.6M steps |
+| From scratch (`runs/scratch_2m`) | 36.2 s | 82 | never (35 s at 2M) |
+
+Starting from the clone, PPO passed the dodger it copied within about 0.6M steps and after 2M steps
+did slightly better than the curriculum model (58.4 s), which took about 11M steps in total
+(`runs/bc_ppo/stage2_curve.png`).
+
 ## Run the website locally
 
 Needs Node.js 20+.
