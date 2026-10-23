@@ -1,6 +1,7 @@
 // Web game: renders the 2D simulator as a 3D top-down scene (like League's
 // camera), lets a person play, and runs the trained AI in the browser.
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as ort from "onnxruntime-web/wasm";
 import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage, skillCooldown, type Skill } from "./game";
 import { t, dict, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
@@ -86,6 +87,15 @@ hitbox.rotation.x = -Math.PI / 2;
 hitbox.position.y = 2;
 champ.add(body, head, hitbox);
 scene.add(champ);
+// low-poly robot Teemo made in Blender (tools/blender/robot_teemo.py); the
+// cylinder above stays until it loads, or if it fails to load
+const robot = new THREE.Group();
+champ.add(robot);
+new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot_teemo.glb`, (gltf) => {
+  gltf.scene.scale.setScalar(140); // the model is ~1.65 units tall and faces +x
+  robot.add(gltf.scene);
+  body.visible = head.visible = false;
+}, undefined, (err) => console.warn("robot model failed to load", err));
 
 // move-target marker
 const marker = new THREE.Mesh(new THREE.RingGeometry(14, 22, 24),
@@ -486,6 +496,8 @@ function draw(alpha: number) {
     ground.position.set(camFocus.x, 0, camFocus.z);
     grid.position.set(Math.round(camFocus.x / CELL) * CELL, 0.5, Math.round(camFocus.z / CELL) * CELL);
     if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
+    // small hop while walking
+    robot.position.y = ch.moveLeft > 0 && running ? Math.abs(Math.sin(performance.now() / 70)) * 7 : 0;
 
     const alive = new Set<number>();
     for (const s of game.skills) {

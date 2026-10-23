@@ -25,6 +25,7 @@ web/                the website (TypeScript + Three.js + onnxruntime-web)
   src/main.ts       3D rendering, controls, AI mode, leaderboard and login screens
   netlify/functions/api.mts   accounts + leaderboard API (Netlify Functions + Netlify Blobs)
   tools/            parity test (Python vs TypeScript), API test, local dev server
+  tools/blender/robot_teemo.py  builds the low-poly robot Teemo model (public/models/robot_teemo.glb)
 ```
 
 ## Train the AI (Python)
