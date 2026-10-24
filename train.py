@@ -67,6 +67,10 @@ def main():
     p.add_argument("--subproc", action="store_true", help="run games in parallel processes")
     p.add_argument("--threads", type=int, default=0, help="limit PyTorch CPU threads (0 = default)")
     p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--busy", type=float, default=0.0, metavar="FRAC",
+                   help="this fraction of training games are busy games (more health, high fixed ability haste)")
+    p.add_argument("--busy-hp", type=float, default=1000.0)
+    p.add_argument("--busy-ah", type=float, default=200.0)
     p.add_argument("--log-std", type=float, default=None,
                    help="with --init: reset the exploration noise (log of std), e.g. -2 to explore less")
     p.add_argument("--critic-warmup", type=int, default=0, metavar="STEPS",
@@ -85,6 +89,8 @@ def main():
         env_kwargs["reaction_delay"] = (0, 0)
     if args.curriculum > 1:
         env_kwargs["max_start_level"] = args.curriculum
+    if args.busy > 0:
+        env_kwargs.update(busy_frac=args.busy, busy_hp=args.busy_hp, busy_ah=args.busy_ah)
 
     vec_cls = SubprocVecEnv if args.subproc else DummyVecEnv
     venv = make_vec_env(DodgeEnv, n_envs=args.envs, seed=args.seed,

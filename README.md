@@ -125,6 +125,22 @@ The checkpoint was picked on the 50 eval games, so the 100 new games are the fai
 7 s longer than `bc_ppo` with a third of the clicks. PPO adds little on top of this clone so far;
 the clone is already about as good as its teacher.
 
+### Busy training games
+
+`train.py --busy FRAC` makes that fraction of training games "busy": Teemo has 1000 health and the
+enemies a fixed 200 ability haste (`--busy-hp`, `--busy-ah`), so skills come about 2.2x as often
+(0.92/s vs 0.42/s for the SmartDodger). Steps cost the same, but more of them have something to dodge.
+From `runs/bc_scripted`, 1M steps, scored on the normal game (50 eval games):
+
+| Steps | Normal training | `--busy 1.0` |
+|---|---|---|
+| 200k | 46.1 s | 43.9 s |
+| 400k | 49.1 s | 55.3 s |
+| 1M | 50.3 s | 58.9 s |
+
+Fine-tuning `runs/bc_smart_ppo` for 1M steps on normal, busy or half-busy games made no difference
+(65-70 s each); it is already about as good as its teacher.
+
 ## Run the website locally
 
 Needs Node.js 20+.

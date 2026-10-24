@@ -98,7 +98,7 @@ class DodgeEnv(gym.Env):
 
     def __init__(self, config=None, reaction_delay=(4, 5), click_cost=0.02,
                  survive_reward=0.01, damage_scale=None, use_abort=True, noisy_clicks=True,
-                 max_start_level=1):
+                 max_start_level=1, busy_frac=0.0, busy_hp=1000.0, busy_ah=200.0):
         super().__init__()
         self.cfg = config or Config()
         self.reaction_delay = reaction_delay      # in ticks: 4-5 ticks = 200-250 ms
@@ -111,6 +111,9 @@ class DodgeEnv(gym.Env):
         # curriculum: half the games start at a random later enemy level (up to this one),
         # so the agent practises the hard late game more often
         self.max_start_level = max_start_level
+        # busy games for faster training: this fraction of games gives Teemo more health and
+        # the enemies a fixed, high ability haste, so skills come much more often per tick
+        self.busy_frac, self.busy_hp, self.busy_ah = busy_frac, busy_hp, busy_ah
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32)
         self.action_space = gym.spaces.Box(-1.0, 1.0, (4,), np.float32)
         self.game = None
@@ -122,6 +125,8 @@ class DodgeEnv(gym.Env):
         if self.max_start_level > 1 and self.np_random.random() < 0.5:
             start = int(self.np_random.integers(2, self.max_start_level + 1))
             cfg = dataclasses.replace(cfg, start_level=start)
+        if self.busy_frac > 0 and self.np_random.random() < self.busy_frac:
+            cfg = dataclasses.replace(cfg, max_hp=self.busy_hp, ah_fixed=self.busy_ah)
         self.game = Game(game_seed, cfg)
         self.history = deque(maxlen=max(self.reaction_delay) + 1)
         self.history.append(self.game.snapshot())
