@@ -68,6 +68,12 @@ def fake_replays(n, path, teacher):
     return reps
 
 
+def is_busy(replay):
+    """A custom game played with the website's Busy practice settings."""
+    c = replay.get("custom") or {}
+    return c.get("maxHp") == 1000 and c.get("ahFixed") == 200 and c.get("moveSpeed") == Game(0).cfg.move_speed
+
+
 # ---------- dataset ----------
 def examples(reps, augment):
     """augment = how many times to replay each game with different random reaction delays"""
@@ -111,6 +117,8 @@ def main():
     p.add_argument("--min-time", type=float, default=30.0, help="only learn from games at least this long")
     p.add_argument("--include-custom", action="store_true",
                    help="also learn from custom games (other health, speed or ability haste)")
+    p.add_argument("--include-busy", action="store_true",
+                   help="also learn from custom games with the Busy practice settings (health 1000, AH 200)")
     p.add_argument("--augment", type=int, default=2, help="replays per game with different reaction delays")
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch", type=int, default=1024)
@@ -132,7 +140,7 @@ def main():
         # only games the server could replay, and that still replay the same with today's rules
         reps = [r for r in reps if r.get("verified", True) and abs(replay_game(r["replay"]).time - r["time"]) < 1e-6]
         if not args.include_custom:
-            reps = [r for r in reps if not r["replay"].get("custom")]
+            reps = [r for r in reps if not r["replay"].get("custom") or (args.include_busy and is_busy(r["replay"]))]
     good = [r for r in reps if r["time"] >= args.min_time]
     print(f"{len(reps)} games, {len(good)} at least {args.min_time:.0f} s")
     rng = np.random.default_rng(args.seed)

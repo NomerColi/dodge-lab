@@ -41,3 +41,10 @@ def test_custom_rules_replay():
     rep["custom"] = {"maxHp": 2000, "moveSpeed": 600, "ahFixed": 300}
     g = replay_game(rep)
     assert g.cfg.max_hp == 2000 and g.cfg.move_speed == 600 and g.ability_haste() == 300
+
+
+def test_busy_practice_games_are_recognised():
+    from bc import is_busy
+    assert is_busy({"custom": {"maxHp": 1000, "moveSpeed": 370, "ahFixed": 200}})
+    assert not is_busy({"custom": {"maxHp": 5000, "moveSpeed": 370, "ahFixed": 200}})
+    assert not is_busy({})

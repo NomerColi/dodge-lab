@@ -836,6 +836,10 @@ speedIn.addEventListener("input", () => { customRules.moveSpeed = Number(speedIn
 ahIn.addEventListener("input", () => { customRules.ahFixed = Number(ahIn.value); showCustom(); });
 ahLevel.addEventListener("change", () => { customRules.ahFixed = ahLevel.checked ? -1 : Number(ahIn.value); showCustom(); });
 $("custom-reset").addEventListener("click", () => { customRules = { ...DEFAULT_RULES }; showCustom(); });
+// busy practice: more health and a high fixed ability haste, so skills come about twice as often
+// (the same settings as busy training games, train.py --busy; replays used by bc.py --include-busy)
+const BUSY_RULES: CustomRules = { maxHp: 1000, moveSpeed: Config.moveSpeed, ahFixed: 200 };
+$("custom-busy").addEventListener("click", () => { customRules = { ...BUSY_RULES }; showCustom(); });
 $("custom-btn").addEventListener("click", () => {
   showCustom();
   $("menu").classList.add("hidden");

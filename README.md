@@ -141,6 +141,9 @@ From `runs/bc_scripted`, 1M steps, scored on the normal game (50 eval games):
 Fine-tuning `runs/bc_smart_ppo` for 1M steps on normal, busy or half-busy games made no difference
 (65-70 s each); it is already about as good as its teacher.
 
+On the website, Custom game → **Busy practice** fills in the same settings (health 1000, ability haste
+200). `bc.py --include-busy` learns from those games along with normal ones, but from no other custom games.
+
 ## Run the website locally
 
 Needs Node.js 20+.
