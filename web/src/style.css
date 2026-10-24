@@ -88,6 +88,9 @@ label.slider { display: block; margin: 14px 0 0; }
 label.slider input { width: 100%; margin: 6px 0 0; padding: 0; accent-color: var(--accent); }
 label.check { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); }
 label.check input { width: auto; margin: 0; }
+/* buttons that only change the settings above, kept apart from Play / Watch / Back */
+.presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; padding-bottom: 14px; border-bottom: 1px solid #2a3442; }
+.presets button.chip { padding: 5px 12px; font-size: 13px; color: var(--text); }
 
 /* language choice in the menu */
 .lang { display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; }
