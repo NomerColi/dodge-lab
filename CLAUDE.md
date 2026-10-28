@@ -1,0 +1,115 @@
+# CLAUDE.md: Teemo, Dodge!
+
+Context for Claude working in this folder. This is Cho's (GitHub NomerColi) final project for CS 4210
+Machine Learning, Section 02 (Fall 2026). README.md has the run commands and the full
+results tables; this file has the background, the decisions behind the design and how the work is done.
+
+## What it is
+
+An applied ML project: a PPO agent (Stable-Baselines3 / PyTorch) learns to dodge League of Legends-style
+skillshots under human-like limits, and a web game (https://teemododge.netlify.app) lets people play the
+same game, watch the AI, and compare on a leaderboard. The academic title in the proposal is
+"Learning to Dodge: a Human-Like RL Agent..."; the product name is "Teemo, Dodge!" (own robot-Teemo
+model, no Riot art). Cho's view of "meaningful ML": the training, environment, reward and human-limit
+design and the experiments, not hand-written algorithms (so SB3 is fine).
+
+## Game design (decided with Cho)
+
+- 2D simulation (x, y only), shown in 3D with a tilted League-like camera (Three.js). Python
+  (`dodge/game.py`) and TypeScript (`web/src/game.ts`) are line-by-line ports with the same seeded RNG
+  (`rng.py` / `rng.ts`); `npm run parity` must stay exact after any rule change.
+- Teemo: 615 HP, move speed 370, hitbox radius 65. Ticks are 50 ms. A game ends at 0 HP or 120 s;
+  score = survival time. Games are random (no fixed seeds, so players can't memorize them).
+- Camera follows Teemo; there are no walls (an earlier walled map made the AI hug a wall).
+- Three enemy champions walk on an ellipse (780 x 400) around Teemo at speed 400 (faster than Teemo
+  on purpose, so running away doesn't work), each with a visible 0.25 s cast:
+  - Ezreal Q: straight skillshot, the most damage (moving rectangle, swept per tick).
+  - Xerath W: delayed circle with a ground warning (kept easier than the wiki: radius 160, 1.0 s).
+  - Morgana W: zone with damage every 0.5 s, the least damage (more at low health).
+- Enemies gain a level every 12 s; skills rank up at levels 1/4/5/7/9 (League wiki values, AP 100),
+  and ability haste grows 12.5 per level up to 100 (cooldowns / (1 + AH/100)).
+- Click = direction + duration (distance / speed), like a League right-click. Hold to keep moving toward
+  the cursor; S (or the Stop button on phones) stops.
+
+## The AI's action, observation and human-like limits
+
+- Action per tick (option "Fix A"): (dx, dy, duration, abort). Standing: a direction longer than 0.2
+  starts a click. Walking: the move continues unless abort > 0 (then a new click; short direction = stop).
+- Limits: random 200-250 ms reaction delay on everything it sees, at least 100 ms between clicks, a small
+  reward cost per click, aim/duration noise. It knows its own current click.
+- Observation: enemy level and rank, own HP and move, the 3 enemies (position, casting, Ezreal's aim
+  only), up to 16 skills (nearest first) with type, position, direction, radius, timer and for Q the
+  along/sideways distance. Network: shared per-skill encoder + pooling (OpenAI Five style, `dodge/policy.py`).
+- Reward per tick: +0.01 alive, minus damage x 10/max_hp, minus 0.02 per click. gamma 0.98 (about a
+  2.5 s horizon), GAE 0.95, clip 0.2, entropy 0.01 -> 0.001.
+- Honest caveat (Cho's wording): it is "humans vs. an agent with human-like reaction and click limits",
+  not a perfectly fair comparison, because the AI reads exact numbers instead of watching the screen.
+
+## Results so far (50 eval games, deterministic; more in README)
+
+| Agent | Mean survival | Clicks/min |
+|---|---|---|
+| Random | 22.7 s | |
+| Old hand-coded dodger (`ScriptedDodger`) | 44.3 s | 41 |
+| PPO from scratch, 6M steps (`runs/ppo_levels`) | 48.1 s | 84 |
+| PPO level curriculum (`runs/ppo_curriculum`, ~11M steps total) | 58.4 s | 70 |
+| Clone of old dodger + PPO 2M (`runs/bc_ppo`) | 59.3 s | 99 |
+| `SmartDodger` (same limits as the AI) | 68.3 s | 28 |
+| Clone of SmartDodger + PPO (`runs/bc_smart_ppo`), **website model** | 70.1 s | 34 |
+
+Lessons worth keeping:
+- The old dodger planned from its delayed view as if no time had passed; fixing that (SmartDodger)
+  took it from 44 s to 68 s. Cho insisted SmartDodger keeps exactly the AI's limits.
+- Behavior cloning first, then PPO, beats PPO from scratch by a lot for the same steps.
+- Plain PPO on a good clone can undo it (64.9 -> 53.5 s); `--critic-warmup 300000 --log-std -2 --lr 1e-4`
+  keeps it. PPO adds little once the clone matches its teacher.
+- Busy training games (`train.py --busy`, 1000 HP + AH 200, 2.2x the skills per second) learn faster from
+  a weak start: 58.9 s vs 50.3 s after 1M steps. Cho wants this used to make future training faster.
+- Pick checkpoints on the 50 eval games, then confirm on new seeds (20000+), since picking is biased.
+
+## Website
+
+- Vite + TypeScript + Three.js; the policy runs in the browser with onnxruntime-web
+  (`web/public/policy.onnx` + `policy.json`, written by `export_onnx.py`; the menu shows the model name
+  and date). English/Korean, sound, camera lock, robot Teemo and seamless grass from Blender scripts in
+  `web/tools/blender/`, mobile support (tap/hold to move, portrait turns the camera 90 degrees).
+- Netlify Functions + Blobs (`web/netlify/functions/api.mts`): accounts, leaderboard (top 10 players,
+  top 3 AI runs), replays. Env vars on Netlify: `SESSION_SECRET`, `REPLAY_KEY` (never write their
+  values anywhere).
+- Anti-cheat: every human game uploads its seed and accepted clicks; the server replays it and the
+  replayed time is what the leaderboard uses (one use per replay).
+- Custom game: Teemo HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
+  1000 / 370 / 200. Custom games are saved for training but never go on the leaderboard.
+
+## Imitation learning plan (Cho approved three stages)
+
+1. Behavior cloning from good player replays (`download_replays.py` needs REPLAY_KEY, then `bc.py`;
+   `--include-busy` also uses Busy practice games, `--include-custom` all custom games).
+2. PPO fine-tuning from the cloned network (`train.py --init ...`).
+3. Compare cloned / cloned+PPO / scratch / curriculum on the same seeds plus human-likeness stats.
+Until enough player games exist, `bc.py --fake-scripted 200 --teacher smart` stands in for players.
+
+## How work is done here
+
+- This folder on Cho's Mac (`~/Documents/Classes/2026 Fall/CS 4210/Final`) is the working copy and a
+  clone of the private repo github.com/NomerColi/teemo-dodge (branch main). Cho doesn't want to
+  `git pull`: Claude edits files here directly and commits here, then the same commit is pushed to GitHub.
+  Commit as `git -c user.name=NomerColi -c user.email=nomercoli@gmail.com commit`.
+- Claude in a cloud session reaches this folder through the Cowork VM, which can't reach GitHub. Pushing
+  then goes: `git bundle create up.bundle <last-pushed>..main` here, copy it to the cloud, fetch it there,
+  `git push origin main`, delete the bundle, and `git update-ref refs/remotes/origin/main <sha>` here.
+  Deleting files (git lock files included) needs Cho's delete permission for the folder.
+- Every push to GitHub main auto-deploys to Netlify within about a minute.
+- Ask Cho before swapping the website's AI model or anything else irreversible.
+- Checks before committing: `pytest -q tests`; in `web/`: `npm run build`, `npm run -s test:api`, and
+  after rule changes `python3 web/tools/parity_trace.py && npm run -s parity`; `npx tsx tools/ai-eval.ts`
+  plays the AI in a browser.
+- Training on the 4-CPU cloud box: `--envs 32 --threads 4` (~3000 steps/s). Cho runs notebooks in Colab or
+  locally (Mac venv `~/ml-env`); `code_claude<N>.ipynb` is the naming for Claude-written notebook versions.
+
+## Open ideas (not started)
+
+- A "shooter" model that controls the enemy casters, trained against the dodger in turns, so either side
+  can be AI or human on the site (needs its own leaderboard).
+- LSTM policy (RecurrentPPO), image/CNN agent on a 64x64 top-down view, a public AI ladder.
+- Unanswered question to Cho: Morgana W often lands far from Teemo; aim it at Teemo instead? Not changed.
