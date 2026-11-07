@@ -92,7 +92,7 @@ Until enough player games exist, `bc.py --fake-scripted 200 --teacher smart` sta
 ## How work is done here
 
 - This folder on Cho's Mac (`~/Documents/Classes/2026 Fall/CS 4210/Final`) is the working copy and a
-  clone of the private repo github.com/NomerColi/teemo-dodge (branch main). Cho doesn't want to
+  clone of the private repo github.com/NomerColi/dodge-lab (renamed from teemo-dodge) (branch main). Cho doesn't want to
   `git pull`: Claude edits files here directly and commits here, then the same commit is pushed to GitHub.
   Commit as `git -c user.name=NomerColi -c user.email=nomercoli@gmail.com commit`.
 - Claude in a cloud session reaches this folder through the Cowork VM, which can't reach GitHub. Pushing
