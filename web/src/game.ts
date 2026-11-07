@@ -11,7 +11,7 @@ export const RANK_LEVELS = [1, 4, 5, 7, 9];
 export const MAX_LEVEL = 18;
 const Q_BASE = [20.0, 45.0, 70.0, 95.0, 120.0];
 const Q_COOLDOWNS = [5.5, 5.25, 5.0, 4.75, 4.5];
-const EZREAL_AD: [number, number] = [60.0, 3.75];
+const ARCHER_AD: [number, number] = [60.0, 3.75];
 const XW_BASE = [50.0, 85.0, 120.0, 155.0, 190.0];
 const XW_COOLDOWNS = [14.0, 13.0, 12.0, 11.0, 10.0];
 const MW_BASE = [9.0, 15.5, 22.0, 28.5, 35.0];
@@ -30,10 +30,10 @@ export function statAtLevel(base: number, growth: number, level: number): number
   return base + growth * n * (0.7025 + 0.0175 * n);
 }
 
-// damage of one hit (one tick for Morgana W, before the missing-health bonus)
+// damage of one hit (one tick for Poison pool, before the missing-health bonus)
 export function skillDamage(kind: number, level: number): number {
   const i = skillRank(level) - 1;
-  if (kind === 0) return Q_BASE[i] + statAtLevel(EZREAL_AD[0], EZREAL_AD[1], level) * 1.3 + AP * 0.4;
+  if (kind === 0) return Q_BASE[i] + statAtLevel(ARCHER_AD[0], ARCHER_AD[1], level) * 1.3 + AP * 0.4;
   if (kind === 1) return XW_BASE[i] + AP * 0.65;
   return MW_BASE[i] + AP * 0.1;
 }
@@ -88,9 +88,9 @@ export const Config = {
 export type GameConfig = typeof Config;
 
 export const Q = 0, XW = 1, MW = 2;
-export const ENEMY_NAMES = ["Ezreal", "Xerath", "Morgana"]; // enemy i casts skill kind i
+export const ENEMY_NAMES = ["Archer", "Mage", "Witch"]; // enemy i casts skill kind i
 
-// same as mw_ticks_now in dodge/game.py: a Morgana W deals a tick when it lands
+// same as mw_ticks_now in dodge/game.py: a Poison pool deals a tick when it lands
 // and every 0.5 s after, while it lasts
 export function mwTicksNow(timer: number, cfg: typeof Config): boolean {
   if (timer > cfg.mwDuration + 1e-9 || timer <= 1e-9) return false;
@@ -238,7 +238,7 @@ export class Game {
   }
 
   private clampAngle(e: Enemy) {
-    // Ezreal pokes from long range, so he stays to the left or right of the champion
+    // the Archer pokes from long range, so it stays to the left or right of the champion
     if (e.kind !== Q) return;
     const side = Math.cos(e.angle) >= 0 ? 0 : Math.PI;
     const dev = Math.atan2(Math.sin(e.angle - side), Math.cos(e.angle - side));

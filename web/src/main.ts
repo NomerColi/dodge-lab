@@ -1,4 +1,4 @@
-// Web game: renders the 2D simulator as a 3D top-down scene (like League's
+// Web game: renders the 2D simulator as a 3D top-down scene (like a MOBA's
 // camera), lets a person play, and runs the trained AI in the browser.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -90,7 +90,7 @@ new GLTFLoader().load(`${import.meta.env.BASE_URL}models/grass_tile.glb`, (gltf)
 }, undefined, (err) => console.warn("grass tile failed to load", err));
 const camOffset = new THREE.Vector3();
 // camera lock (on by default): when off, the camera stays put and only centers on
-// the champion while Space is held, like League's unlocked camera
+// the champion while Space is held, like a MOBA's unlocked camera
 const camFocus = new THREE.Vector3();
 let camLocked = true;
 let spaceHeld = false;
@@ -101,7 +101,7 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  // tilted camera like League's; move it back until the whole map fits on screen.
+  // tilted camera like a MOBA's; move it back until the whole map fits on screen.
   // On a tall (portrait) screen the camera turns 90 degrees, so the wide map runs up and down
   const tilt = THREE.MathUtils.degToRad(56);
   const turn = h > w * 1.1 ? Math.PI / 2 : 0;
@@ -136,11 +136,11 @@ hitbox.rotation.x = -Math.PI / 2;
 hitbox.position.y = 2;
 champ.add(body, head, hitbox);
 scene.add(champ);
-// low-poly robot Teemo made in Blender (tools/blender/robot_teemo.py); the
+// low-poly robot made in Blender (tools/blender/robot.py); the
 // cylinder above stays until it loads, or if it fails to load
 const robot = new THREE.Group();
 champ.add(robot);
-new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot_teemo.glb`, (gltf) => {
+new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
   gltf.scene.scale.setScalar(140); // the model is ~1.65 units tall and faces +x
   robot.add(gltf.scene);
   body.visible = head.visible = false;
@@ -153,12 +153,12 @@ marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
 scene.add(marker);
 
-// enemy champions: body, name tag, and a glowing ring while casting. Ezreal also
-// shows the direction he is casting (in League you read it from his animation);
+// enemy champions: body, name tag, and a glowing ring while casting. the Archer also
+// shows the direction it is casting (in a MOBA you read it from the animation);
 // the Ws only show where they land once the cast ends.
 const ENEMY_COLORS = [0xffc94d, 0x6aa8ff, 0xb06cff];
 
-// name tag with a level badge, like the level number next to a League health bar
+// name tag with a level badge, like the level number next to a MOBA health bar
 function nameTag(kind: number, color: number) {
   const c = document.createElement("canvas");
   c.width = 320; c.height = 64;
@@ -501,10 +501,10 @@ function playSounds(g: Game, wasCasting: boolean[], before: Map<number, number>,
     now.add(s.id);
     if (before.has(s.id)) continue;
     if (s.kind === Q) sfx.qShot();
-    else if (s.kind === XW) sfx.xerathCharge(Config.xwDelay);
-    else sfx.morganaLand();
+    else if (s.kind === XW) sfx.meteorCharge(Config.xwDelay);
+    else sfx.poisonLand();
   }
-  for (const [id, kind] of before) if (!now.has(id) && kind === XW) sfx.xerathBoom();
+  for (const [id, kind] of before) if (!now.has(id) && kind === XW) sfx.meteorBoom();
   if (damage > 0) sfx.hit(damage);
 }
 
@@ -814,7 +814,7 @@ $("menu-btn").addEventListener("click", () => {
 renderScores();
 requestAnimationFrame(frame);
 
-// ---------- custom games: Teemo's health and speed, enemy ability haste ----------
+// ---------- custom games: the robot's health and speed, enemy ability haste ----------
 const DEFAULT_RULES: CustomRules = { maxHp: Config.maxHp, moveSpeed: Config.moveSpeed, ahFixed: -1 };
 let customRules: CustomRules = { ...DEFAULT_RULES };
 try { customRules = { ...DEFAULT_RULES, ...JSON.parse(localStorage.getItem("dodge-custom") || "{}") }; } catch { /* storage blocked */ }

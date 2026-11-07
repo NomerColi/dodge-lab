@@ -4,7 +4,7 @@ Run with Blender (or the `bpy` Python module):
     blender --background --python tools/blender/grass_tile.py -- public/models/grass_tile.glb
 The tile is 1 x 1 unit (the game scales it to one 100-unit grid cell): a flat
 square of turf whose edges match any neighbour (so the ground looks seamless,
-like League's map) and a few tufts of grass blades.
+like a MOBA's map) and a few tufts of grass blades.
 Colors are vertex colors, so the whole tile is one mesh with one material and
 the game can draw hundreds of copies in one call.
 """

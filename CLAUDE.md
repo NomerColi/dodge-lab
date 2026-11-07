@@ -1,4 +1,4 @@
-# CLAUDE.md: Teemo, Dodge!
+# CLAUDE.md: Dodge Lab
 
 Context for Claude working in this folder. This is Cho's (GitHub NomerColi) final project for CS 4210
 Machine Learning, Section 02 (Fall 2026). README.md has the run commands and the full
@@ -6,29 +6,29 @@ results tables; this file has the background, the decisions behind the design an
 
 ## What it is
 
-An applied ML project: a PPO agent (Stable-Baselines3 / PyTorch) learns to dodge League of Legends-style
-skillshots under human-like limits, and a web game (https://teemododge.netlify.app) lets people play the
+An applied ML project: a PPO agent (Stable-Baselines3 / PyTorch) learns to dodge MOBA-style
+skillshots under human-like limits, and a web game (https://dodgelab.netlify.app) lets people play the
 same game, watch the AI, and compare on a leaderboard. The academic title in the proposal is
-"Learning to Dodge: a Human-Like RL Agent..."; the product name is "Teemo, Dodge!" (own robot-Teemo
-model, no Riot art). Cho's view of "meaningful ML": the training, environment, reward and human-limit
+"Learning to Dodge: a Human-Like RL Agent..."; the product name is "Dodge Lab" (renamed from
+"Teemo, Dodge!" on 2026-11-07 to drop the League of Legends theme; own robot model, original art). Cho's view of "meaningful ML": the training, environment, reward and human-limit
 design and the experiments, not hand-written algorithms (so SB3 is fine).
 
 ## Game design (decided with Cho)
 
-- 2D simulation (x, y only), shown in 3D with a tilted League-like camera (Three.js). Python
+- 2D simulation (x, y only), shown in 3D with a tilted MOBA-like camera (Three.js). Python
   (`dodge/game.py`) and TypeScript (`web/src/game.ts`) are line-by-line ports with the same seeded RNG
   (`rng.py` / `rng.ts`); `npm run parity` must stay exact after any rule change.
-- Teemo: 615 HP, move speed 370, hitbox radius 65. Ticks are 50 ms. A game ends at 0 HP or 120 s;
+- Player robot: 615 HP, move speed 370, hitbox radius 65. Ticks are 50 ms. A game ends at 0 HP or 120 s;
   score = survival time. Games are random (no fixed seeds, so players can't memorize them).
-- Camera follows Teemo; there are no walls (an earlier walled map made the AI hug a wall).
-- Three enemy champions walk on an ellipse (780 x 400) around Teemo at speed 400 (faster than Teemo
+- Camera follows the robot; there are no walls (an earlier walled map made the AI hug a wall).
+- Three enemy champions walk on an ellipse (780 x 400) around the robot at speed 400 (faster than the robot
   on purpose, so running away doesn't work), each with a visible 0.25 s cast:
-  - Ezreal Q: straight skillshot, the most damage (moving rectangle, swept per tick).
-  - Xerath W: delayed circle with a ground warning (kept easier than the wiki: radius 160, 1.0 s).
-  - Morgana W: zone with damage every 0.5 s, the least damage (more at low health).
-- Enemies gain a level every 12 s; skills rank up at levels 1/4/5/7/9 (League wiki values, AP 100),
+  - Arrow: straight skillshot, the most damage (moving rectangle, swept per tick).
+  - Meteor: delayed circle with a ground warning (kept easy: radius 160, 1.0 s).
+  - Poison pool: zone with damage every 0.5 s, the least damage (more at low health).
+- Enemies gain a level every 12 s; skills rank up at levels 1/4/5/7/9 (MOBA-style values, AP 100),
   and ability haste grows 12.5 per level up to 100 (cooldowns / (1 + AH/100)).
-- Click = direction + duration (distance / speed), like a League right-click. Hold to keep moving toward
+- Click = direction + duration (distance / speed), like a MOBA right-click. Hold to keep moving toward
   the cursor; S (or the Stop button on phones) stops.
 
 ## The AI's action, observation and human-like limits
@@ -37,7 +37,7 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
   starts a click. Walking: the move continues unless abort > 0 (then a new click; short direction = stop).
 - Limits: random 200-250 ms reaction delay on everything it sees, at least 100 ms between clicks, a small
   reward cost per click, aim/duration noise. It knows its own current click.
-- Observation: enemy level and rank, own HP and move, the 3 enemies (position, casting, Ezreal's aim
+- Observation: enemy level and rank, own HP and move, the 3 enemies (position, casting, the Archer's aim
   only), up to 16 skills (nearest first) with type, position, direction, radius, timer and for Q the
   along/sideways distance. Network: shared per-skill encoder + pooling (OpenAI Five style, `dodge/policy.py`).
 - Reward per tick: +0.01 alive, minus damage x 10/max_hp, minus 0.02 per click. gamma 0.98 (about a
@@ -71,14 +71,14 @@ Lessons worth keeping:
 
 - Vite + TypeScript + Three.js; the policy runs in the browser with onnxruntime-web
   (`web/public/policy.onnx` + `policy.json`, written by `export_onnx.py`; the menu shows the model name
-  and date). English/Korean, sound, camera lock, robot Teemo and seamless grass from Blender scripts in
+  and date). English/Korean, sound, camera lock, robot and seamless grass from Blender scripts in
   `web/tools/blender/`, mobile support (tap/hold to move, portrait turns the camera 90 degrees).
 - Netlify Functions + Blobs (`web/netlify/functions/api.mts`): accounts, leaderboard (top 10 players,
   top 3 AI runs), replays. Env vars on Netlify: `SESSION_SECRET`, `REPLAY_KEY` (never write their
   values anywhere).
 - Anti-cheat: every human game uploads its seed and accepted clicks; the server replays it and the
   replayed time is what the leaderboard uses (one use per replay).
-- Custom game: Teemo HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
+- Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
   1000 / 370 / 200. Custom games are saved for training but never go on the leaderboard.
 
 ## Imitation learning plan (Cho approved three stages)
@@ -112,4 +112,4 @@ Until enough player games exist, `bc.py --fake-scripted 200 --teacher smart` sta
 - A "shooter" model that controls the enemy casters, trained against the dodger in turns, so either side
   can be AI or human on the site (needs its own leaderboard).
 - LSTM policy (RecurrentPPO), image/CNN agent on a 64x64 top-down view, a public AI ladder.
-- Unanswered question to Cho: Morgana W often lands far from Teemo; aim it at Teemo instead? Not changed.
+- Unanswered question to Cho: Poison pool often lands far from the robot; aim it at the robot instead? Not changed.

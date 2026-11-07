@@ -33,7 +33,7 @@ def predicted_damage(snap, path, cfg):
     for kind, ex, ey, casting, ax, ay in snap.get("enemies", []):
         if casting <= 0:
             continue
-        # (only Ezreal's direction can be seen during the cast, like in the game)
+        # (only the Archer's direction can be seen during the cast, like in the game)
         if kind == Q:
             d = math.hypot(ax - ex, ay - ey) or 1.0
             skills.append((Q, ex, ey, (ax - ex) / d, (ay - ey) / d, 0.0, casting))
@@ -115,11 +115,11 @@ class SmartDodger:
     - it tries 16 directions x 3 walk lengths (walk, then stand), plus standing
       still and keeping on, over a longer look-ahead (1.5 s);
     - it uses the real damage at the current enemy level, so it would rather
-      take a Morgana tick than an Ezreal Q;
+      take a Witch tick than an Arrow;
     - among equally safe moves it keeps some distance from zones and circles.
     It only clicks when its current move would get it hit. Most of the gain comes
     from the delay compensation (99 s with it, 47 s without, on the 50 eval games).
-    Strafing across Ezreal's line while nothing was coming made it worse, so it doesn't.
+    Strafing across the Archer's line while nothing was coming made it worse, so it doesn't.
     """
 
     DURATIONS = (0.25, 0.5, 0.8)
@@ -132,7 +132,7 @@ class SmartDodger:
         self.rng = np.random.default_rng(seed)
 
     def _threats(self, snap, cfg):
-        """The skills it can see, with Ezreal's Q added while he is casting it,
+        """The skills it can see, with the Archer's Arrow added while it is casting it,
         and the damage each would do at the current enemy level."""
         lv = snap["level"]
         hp_factor = 2.0 - max(snap["hp"], 0.0) / cfg.max_hp

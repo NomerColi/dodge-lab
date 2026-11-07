@@ -1,7 +1,7 @@
-# Teemo, Dodge!
+# Dodge Lab
 
-CS 4210 final project. A reinforcement learning agent learns to dodge League of Legends-style skills
-(Ezreal Q, Xerath W, Morgana W) under human-like constraints, and a web game lets people play the same game
+CS 4210 final project. A reinforcement learning agent learns to dodge MOBA-style skills
+(Arrow, Meteor, Poison pool) under human-like constraints, and a web game lets people play the same game
 and compare themselves to the AI on a leaderboard. The constraints make the AI play more like a person,
 but it is not a fully fair human comparison (see "What the AI still gets for free" below).
 
@@ -25,7 +25,7 @@ web/                the website (TypeScript + Three.js + onnxruntime-web)
   src/main.ts       3D rendering, controls, AI mode, leaderboard and login screens
   netlify/functions/api.mts   accounts + leaderboard API (Netlify Functions + Netlify Blobs)
   tools/            parity test (Python vs TypeScript), API test, local dev server
-  tools/blender/robot_teemo.py  builds the low-poly robot Teemo model (public/models/robot_teemo.glb)
+  tools/blender/robot.py  builds the low-poly robot model (public/models/robot.glb)
   tools/blender/grass_tile.py   builds the low-poly grass ground tile (public/models/grass_tile.glb)
 ```
 
@@ -67,7 +67,7 @@ python download_replays.py --key YOUR_KEY --out data/replays.json   # needs REPL
 python -m dodge.replay data/replays.json                            # check them, print stats
 ```
 
-Custom games (menu → Custom game: Teemo's health 50-5000, move speed 100-1000, enemy ability haste
+Custom games (menu → Custom game: the robot's health 50-5000, move speed 100-1000, enemy ability haste
 0-500 or the normal level-based value) are saved too, with their settings, and replay under those
 rules, but stay off the leaderboard. `bc.py` skips them unless given `--include-custom`.
 
@@ -96,7 +96,7 @@ did slightly better than the curriculum model (58.4 s), which took about 11M ste
 ### A better teacher: SmartDodger
 
 The first hand-coded dodger ignored its own reaction delay: it planned from a 200-250 ms old view
-as if no time had passed, so it thought every Ezreal Q was about 450 units further away than it was.
+as if no time had passed, so it thought every Arrow was about 450 units further away than it was.
 `SmartDodger` (`dodge/baselines.py`) has exactly the same limits as the AI (same random 200-250 ms
 delayed view, same 100 ms click gap and click noise, and only what the AI's observation shows), but
 it plans from the moment its click actually happens, tries 16 directions x 3 walk lengths over 1.5 s,
@@ -127,7 +127,7 @@ the clone is already about as good as its teacher.
 
 ### Busy training games
 
-`train.py --busy FRAC` makes that fraction of training games "busy": Teemo has 1000 health and the
+`train.py --busy FRAC` makes that fraction of training games "busy": the robot has 1000 health and the
 enemies a fixed 200 ability haste (`--busy-hp`, `--busy-ah`), so skills come about 2.2x as often
 (0.92/s vs 0.42/s for the SmartDodger). Steps cost the same, but more of them have something to dodge.
 From `runs/bc_scripted`, 1M steps, scored on the normal game (50 eval games):
@@ -172,27 +172,27 @@ npm run test:api                   # accounts + leaderboard tests
 `web/netlify.toml` builds the site and the `/api` function. On Netlify, set the environment variable
 `SESSION_SECRET` to a long random string (it signs login tokens). Netlify Blobs needs no setup.
 
-## Game rules (League units)
+## Game rules (game units)
 
-- The view is 1800 x 1000 (about League's default camera) and follows the champion, like a locked
-  camera, so there are no walls. The champion (Teemo) has radius 65, speed 370 and 615 HP.
+- The view is 1800 x 1000 (about a MOBA default camera) and follows the champion, like a locked
+  camera, so there are no walls. The champion (the robot) has radius 65, speed 370 and 615 HP.
   Skill damage uses each skill's formula at its current rank with one shared AP value, AP = 100.
 - Enemies level up every 12 s (up to 18) and gain 12.5 ability haste per level, up to 100 at
   level 9 (96 s). Cooldowns are divided by 1 + AH / 100, so they are halved from level 9 on.
   The hand-coded dodger lasts 44 s on average (50 games), and no game reaches the 120 s cap. Each enemy maxes its skill first, so it reaches rank 1/2/3/4/5 at
-  level 1/4/5/7/9. Damage and cooldowns follow the League wiki per rank, and Ezreal's AD grows by
-  3.75 per level with League's stat growth formula. The web game shows the level on each enemy,
+  level 1/4/5/7/9. Damage and cooldowns follow MOBA-style values per rank, and the Archer's AD grows by
+  3.75 per level with a MOBA-style stat growth formula. The web game shows the level on each enemy,
   the current ranks, damage and cooldowns in the HUD, and a banner on every level-up.
-- Three enemy champions, Ezreal, Xerath and Morgana, walk around near the edge of the screen at speed 400 (Ezreal
-  stays to the left or right, at long range). They are faster than Teemo (370) on purpose: at 330,
+- Three enemies, the Archer, the Mage and the Witch, walk around near the edge of the screen at speed 400 (the Archer
+  stays to the left or right, at long range). They are faster than the robot (370) on purpose: at 330,
   just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
-  comes out of its caster. Cooldowns by rank: Q 5.5/5.25/5/4.75/4.5 s, Xerath W 14/13/12/11/10 s,
-  Morgana W 12 s at every rank.
-- Ezreal Q (League wiki values): a 120-wide rectangle flying at 2000 units/s for 1200 units.
+  comes out of its caster. Cooldowns by rank: Arrow 5.5/5.25/5/4.75/4.5 s, Meteor 14/13/12/11/10 s,
+  Poison pool 12 s at every rank.
+- Arrow (MOBA-style values): a 120-wide rectangle flying at 2000 units/s for 1200 units.
   Damage 20/45/70/95/120 + AD x 1.3 + AP x 0.4 (138 at level 1).
-- Xerath W (range 1000): circle of radius 160 that lands 1.0 s after it appears (easier than the
+- Meteor (range 1000): circle of radius 160 that lands 1.0 s after it appears (easier than the
   real 275 / ~0.78 s). Damage 50/85/120/155/190 + AP x 0.65 (115 at level 1).
-- Morgana W (range 900, League wiki values): a circle of radius 280 for 5 s that deals damage when it
+- Poison pool (range 900, MOBA-style values): a circle of radius 280 for 5 s that deals damage when it
   lands and every 0.5 s after: 9/15.5/22/28.5/35 + AP x 0.1 per tick (19 at level 1), up to
   double at low health.
 - Games end at 0 HP or 120 s.
@@ -210,7 +210,7 @@ npm run test:api                   # accounts + leaderboard tests
 These constraints limit how fast and how precisely the AI acts, not how it perceives the game.
 The AI reads structured state features (exact positions, directions, radii and timers of every
 skill and enemy, as numbers), while a person has to interpret the rendered 3D scene: judge
-distances by eye, notice a cast ring, and estimate when a Xerath W lands. So the leaderboard is
+distances by eye, notice a cast ring, and estimate when a Meteor lands. So the leaderboard is
 "humans vs. an agent with human-like reaction and click limits", not a perfectly fair comparison.
 
 Stretch idea: give the AI a small top-down image of the screen (e.g. 64x64, one channel each for
@@ -233,14 +233,14 @@ Current game (enemy levels + level-based ability haste). Deterministic actions, 
 The website uses `runs/bc_smart_ppo` (see Player replays below: a clone of SmartDodger plus PPO;
 70.1 s here, 63.4 s in the browser test over 30 games). Before that it used `runs/bc_ppo`
 (59.3 s here, 62.8 s in the browser) and before that `runs/ppo_curriculum`, whose observation includes the enemy level and skill rank
-(earlier models could not see them), and half its training games started at levels 2-9. Ezreal Q,
-the hardest skill to dodge, hit it on 17% of his casts, down from 30% for `runs/ppo_levels_ft`
+(earlier models could not see them), and half its training games started at levels 2-9. Arrow,
+the hardest skill to dodge, hit it on 17% of its casts, down from 30% for `runs/ppo_levels_ft`
 (the hand-coded dodger: 25%). In the browser (`web/tools/ai-eval.ts`, 30 games) it averaged 55.1 s.
 
 Training from scratch plateaued after about 4M steps below
 the older model, which had practised on longer, easier games first (a natural curriculum), so
 fine-tuning that model scored best. The agents are always moving (the fine-tuned one drifts at about
-280 units/s, Teemo's speed is 370); the enemies (speed 400) keep up, running in one fixed direction
+280 units/s, the robot's speed is 370); the enemies (speed 400) keep up, running in one fixed direction
 alone lasts at most about 40 s, and none of 30 extra games reached the 120 s cap.
 
 On the game before levels (enemy speed 400, cooldowns at rank 1), `runs/ppo_enemies` averaged

@@ -36,7 +36,7 @@ def test_q_misses_when_far_sideways():
     assert sum(g.step() for _ in range(20)) == 0
 
 
-def test_xerath_lands_after_delay():
+def test_meteor_lands_after_delay():
     g = Game(1)
     g.enemies = []
     ch = g.champ
@@ -46,7 +46,7 @@ def test_xerath_lands_after_delay():
     assert dmgs.index(g.cfg.xw_damage) == 19     # 1.0 s / 0.05 s = 20th tick
 
 
-def test_morgana_damage_over_time():
+def test_poison_damage_over_time():
     g = Game(1)
     g.enemies = []
     ch = g.champ
@@ -98,7 +98,7 @@ def test_enemy_casts_from_itself():
         g.step()
     assert len(g.skills) == 1                     # released after 0.25 s
     q = g.skills[0]
-    assert q.kind == Q and q.dx > 0.9             # flies from Ezreal toward the champion
+    assert q.kind == Q and q.dx > 0.9             # flies from the Archer toward the champion
 
 
 def test_enemy_levels_follow_wiki_ranks():

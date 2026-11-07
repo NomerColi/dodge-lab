@@ -15,7 +15,7 @@ import urllib.request
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--site", default="https://teemododge.netlify.app")
+    p.add_argument("--site", default="https://dodgelab.netlify.app")
     p.add_argument("--key", default=os.environ.get("REPLAY_KEY"))
     p.add_argument("--out", default="data/replays.json")
     args = p.parse_args()

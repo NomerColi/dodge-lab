@@ -49,8 +49,8 @@ def encode_observation(snap, champ, can_click, cfg):
     obs[7] = min(champ.since_click, 0.5) / 0.5
     obs[8] = 1.0 if can_click else 0.0
 
-    # enemy champions (always Ezreal, Xerath, Morgana in that order): where they
-    # are, whether they are in their cast animation, and for Ezreal which way he
+    # enemy champions (always Archer, Mage, Witch in that order): where they
+    # are, whether they are in their cast animation, and for the Archer which way it
     # is facing (the Q's direction). Ground-targeted Ws only show where they land
     # once the cast ends, same as in the web game.
     for kind, x, y, casting, ax, ay in snap["enemies"]:
@@ -111,7 +111,7 @@ class DodgeEnv(gym.Env):
         # curriculum: half the games start at a random later enemy level (up to this one),
         # so the agent practises the hard late game more often
         self.max_start_level = max_start_level
-        # busy games for faster training: this fraction of games gives Teemo more health and
+        # busy games for faster training: this fraction of games gives the robot more health and
         # the enemies a fixed, high ability haste, so skills come much more often per tick
         self.busy_frac, self.busy_hp, self.busy_ah = busy_frac, busy_hp, busy_ah
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32)
