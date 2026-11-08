@@ -9,15 +9,8 @@ const en = {
   langLabel: "Language",
   play: "Play",
   watchAi: "Watch the AI",
-  help: `<b>Controls:</b> right-click (or left-click) the ground to move there. Hold the button to keep moving
-    toward the cursor. Press <b>S</b> to stop and <b>M</b> to mute. The camera follows the robot; press <b>Y</b> (or 🔒)
-    to unlock it, then hold <b>Space</b> to center on it. Watch the enemies: a white ring means they are
-    casting, and the Archer shows the direction of its Arrow. The AI plays under human-like limits: at most 10 clicks per second
-    and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).`,
-  touchHelp: `<b>Controls:</b> tap the ground to move there, or keep your finger down to keep moving toward it.
-    <b>Stop</b> (bottom right) stops the robot. Turning your phone sideways gives a bigger view. Watch the enemies: a white ring
-    means they are casting, and the Archer shows the direction of its Arrow. The AI plays under human-like limits: at most
-    10 clicks per second and a ~0.2 s reaction delay.`,
+  help: `<b>Controls</b><div class="keys"><div class="key"><kbd>Right-click</kbd></div><div>Move there (left-click works too)</div><div class="key"><kbd>Hold</kbd></div><div>Keep moving toward the cursor</div><div class="key"><kbd>S</kbd></div><div>Stop</div><div class="key"><kbd>M</kbd></div><div>Mute</div><div class="key"><kbd>Y</kbd> / 🔒</div><div>Unlock or lock the camera</div><div class="key"><kbd>Space</kbd></div><div>Center the camera (when unlocked)</div></div><p class="tip">A <b>white ring</b> means an enemy is casting. The Archer shows where its Arrow will fly.</p><p class="tip">The AI has human-like limits: at most 10 clicks per second and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).</p>`,
+  touchHelp: `<b>Controls</b><div class="keys"><div class="key">Tap</div><div>Move there</div><div class="key">Hold</div><div>Keep moving toward your finger</div><div class="key"><kbd>Stop</kbd></div><div>Stop (bottom right)</div></div><p class="tip">A <b>white ring</b> means an enemy is casting. The Archer shows where its Arrow will fly. Turn your phone sideways for a bigger view.</p><p class="tip">The AI has human-like limits: at most 10 clicks per second and a ~0.2 s reaction delay.</p>`,
   stop: "Stop",
   legendQ: "Arrow · 138 dmg",
   legendXW: "Meteor · 115 dmg",
@@ -93,15 +86,8 @@ const ko: typeof en = {
   langLabel: "언어",
   play: "플레이",
   watchAi: "AI 플레이 보기",
-  help: `<b>조작법:</b> 땅을 우클릭(또는 좌클릭)하면 그곳으로 이동합니다. 버튼을 누르고 있으면 커서 쪽으로
-    계속 이동합니다. <b>S</b>는 정지, <b>M</b>은 음소거입니다. 카메라는 로봇을 따라갑니다. <b>Y</b>(또는 🔒)로
-    고정을 풀고, <b>스페이스</b>를 누르고 있으면 로봇을 화면 가운데로 맞춥니다. 적을 잘 보세요: 흰 고리는 스킬을
-    시전 중이라는 뜻이고, 궁수는 화살을 쏠 방향을 보여 줍니다. AI도 사람과 비슷한 제한 아래에서 플레이합니다:
-    초당 최대 10번 클릭, 약 0.2초의 반응 지연 (다만 화면을 보는 대신 정확한 위치 값을 읽습니다).`,
-  touchHelp: `<b>조작법:</b> 땅을 탭하면 그곳으로 이동하고, 손가락을 대고 있으면 그쪽으로 계속 이동합니다.
-    오른쪽 아래 <b>정지</b> 버튼으로 멈춥니다. 휴대폰을 가로로 돌리면 화면이 더 크게 보입니다. 적을 잘 보세요: 흰 고리는
-    스킬을 시전 중이라는 뜻이고, 궁수는 화살을 쏠 방향을 보여 줍니다. AI도 사람과 비슷한 제한 아래에서 플레이합니다:
-    초당 최대 10번 클릭, 약 0.2초의 반응 지연.`,
+  help: `<b>조작법</b><div class="keys"><div class="key"><kbd>우클릭</kbd></div><div>그곳으로 이동 (좌클릭도 가능)</div><div class="key"><kbd>누르고 있기</kbd></div><div>커서 쪽으로 계속 이동</div><div class="key"><kbd>S</kbd></div><div>정지</div><div class="key"><kbd>M</kbd></div><div>음소거</div><div class="key"><kbd>Y</kbd> / 🔒</div><div>카메라 고정 해제 / 고정</div><div class="key"><kbd>스페이스</kbd></div><div>카메라를 로봇에 맞춤 (고정 해제 시)</div></div><p class="tip"><b>흰 고리</b>는 적이 스킬을 시전 중이라는 뜻입니다. 궁수는 화살이 날아갈 방향을 보여 줍니다.</p><p class="tip">AI도 사람과 비슷한 제한이 있습니다: 초당 최대 10번 클릭, 약 0.2초의 반응 지연 (다만 화면을 보는 대신 정확한 위치 값을 읽습니다).</p>`,
+  touchHelp: `<b>조작법</b><div class="keys"><div class="key">탭</div><div>그곳으로 이동</div><div class="key">누르고 있기</div><div>손가락 쪽으로 계속 이동</div><div class="key"><kbd>정지</kbd></div><div>멈춤 (오른쪽 아래)</div></div><p class="tip"><b>흰 고리</b>는 적이 스킬을 시전 중이라는 뜻입니다. 궁수는 화살이 날아갈 방향을 보여 줍니다. 휴대폰을 가로로 돌리면 화면이 더 크게 보입니다.</p><p class="tip">AI도 사람과 비슷한 제한이 있습니다: 초당 최대 10번 클릭, 약 0.2초의 반응 지연.</p>`,
   stop: "정지",
   legendQ: "화살 · 피해량 138",
   legendXW: "운석 · 피해량 115",

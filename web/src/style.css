@@ -148,3 +148,11 @@ button.chip.active { border-color: #4cc2ff; color: #e8eef5; }
 .panel, .side, #hud { -webkit-user-select: none; user-select: none; }
 .panel input { -webkit-user-select: text; user-select: text; }
 body.just-over #over, body.just-over #board { pointer-events: none; }
+
+/* controls help: key / action rows */
+.help .keys { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 6px 0 8px; align-items: center; }
+.help .key { white-space: nowrap; color: var(--text); }
+.help kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.25);
+  border-bottom-width: 2px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); color: var(--text);
+  font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; }
+.help .tip { margin: 4px 0 0; }
