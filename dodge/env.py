@@ -21,7 +21,7 @@ import numpy as np
 
 import dataclasses
 
-from .game import Game, Config, Q, XW, MW, MAX_LEVEL, skill_rank
+from .game import Game, Config, Q, XW, MW
 
 MAX_SKILLS = 16          # projectile slots in the observation
 ENEMY_DIM = 6            # per enemy champion: position, casting, aim direction
@@ -39,8 +39,8 @@ def encode_observation(snap, champ, can_click, cfg):
     Layout: [self (9) + 3 enemies x 6] + [16 skill slots x 13 features]."""
     obs = np.zeros(OBS_DIM, dtype=np.float32)
     cx, cy = snap["x"], snap["y"]
-    obs[0] = snap["level"] / MAX_LEVEL             # enemy level (shown on screen) and the
-    obs[1] = skill_rank(snap["level"]) / 5.0       # rank of their skills
+    # obs[0] and obs[1] used to hold the enemy level and skill rank. The agent no
+    # longer sees them (they stay 0 so the layout doesn't change).
     obs[2] = snap["hp"] / cfg.max_hp
     obs[3] = 1.0 if champ.move_left > 0 else 0.0
     obs[4] = champ.move_dx if champ.move_left > 0 else 0.0

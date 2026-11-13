@@ -38,6 +38,8 @@
           <button id="ai-btn" class="secondary" data-i18n="watchAi">Watch the AI</button>
           <button id="custom-btn" class="secondary" data-i18n="customGame">Custom game</button>
         </div>
+        <div class="stage small"><span class="muted" data-i18n="aiStage"></span> <span id="stages"></span></div>
+        <p id="stage-note" class="muted small"></p>
         <p id="ai-status" class="muted small"></p>
         <p id="ai-info" class="muted small"></p>
         <div class="help small mouse-only" data-i18n-html="help"></div>
@@ -73,18 +75,23 @@
       </div>
 
       <aside id="board" class="side">
+        <button id="me-card" class="me-card" type="button">
+          <span id="me-avatar" class="avatar">?</span>
+          <span class="me-text"><b id="me-name"></b><span id="me-sub" class="muted small"></span></span>
+          <span class="muted">›</span>
+        </button>
         <h2 data-i18n="leaderboard">Leaderboard</h2>
         <h3 data-i18n="top10">Top 10 players</h3>
         <table id="players"></table>
         <h3 data-i18n="top3ai">Top 3 AI runs</h3>
         <table id="ai-runs"></table>
-        <p id="account-line" class="muted small"></p>
       </aside>
 
       <div id="over" class="panel hidden">
         <h1 id="over-title">Game over</h1>
         <p class="big"><b id="over-time">0.0</b> <span data-i18n="survived">s survived</span></p>
         <p id="over-detail" class="muted"></p>
+        <div id="over-hits" class="small"></div>
         <div id="save-box" class="hidden">
           <p id="save-msg" class="small"></p>
           <form id="auth-form">
@@ -100,6 +107,32 @@
         <div class="buttons">
           <button id="again-btn" data-i18n="playAgain"></button>
           <button id="menu-btn" class="secondary" data-i18n="menu"></button>
+        </div>
+      </div>
+
+      <div id="profile" class="panel hidden">
+        <div class="pf-head">
+          <span id="pf-avatar" class="avatar big">?</span>
+          <div>
+            <h1 id="pf-name"></h1>
+            <div id="pf-id-line" class="small"><span class="muted" data-i18n="userId"></span> <code id="pf-id"></code>
+              <button id="pf-copy" class="chip" type="button" data-i18n="copy"></button></div>
+          </div>
+        </div>
+        <div id="pf-stats" class="pf-stats"></div>
+        <p id="pf-note" class="muted small"></p>
+        <form id="pf-form" class="hidden">
+          <input id="pf-username" data-i18n-ph="username" autocomplete="username" maxlength="16" />
+          <input id="pf-password" type="password" data-i18n-ph="password" autocomplete="current-password" />
+          <div class="buttons">
+            <button type="submit" data-i18n="login"></button>
+            <button type="button" id="pf-signup" class="secondary" data-i18n="signup"></button>
+          </div>
+        </form>
+        <p id="pf-error" class="error small"></p>
+        <div class="buttons">
+          <button id="pf-close" type="button" data-i18n="close"></button>
+          <button id="pf-logout" type="button" class="secondary" data-i18n="logout"></button>
         </div>
       </div>
     </div>

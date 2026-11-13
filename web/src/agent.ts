@@ -11,13 +11,17 @@ export function durationFromAction(a: number, cfg = Config): number {
   return cfg.minDuration + ((a + 1) / 2) * (cfg.maxDuration - cfg.minDuration);
 }
 
-export function encodeObservation(snap: Snapshot, game: Game): Float32Array {
+export function encodeObservation(snap: Snapshot, game: Game, seesLevel = false): Float32Array {
   const cfg = game.cfg, ch = game.champ;
   const obs = new Float32Array(OBS_DIM);
   const cx = snap.x, cy = snap.y;
   const moving = ch.moveLeft > 0;
-  obs[0] = snap.level / MAX_LEVEL; // enemy level (shown on screen) and the rank of their skills
-  obs[1] = skillRank(snap.level) / 5;
+  // obs[0] and obs[1] used to hold the enemy level and skill rank. The agent no longer sees
+  // them (they stay 0); seesLevel is only for a model exported before that change.
+  if (seesLevel) {
+    obs[0] = snap.level / MAX_LEVEL;
+    obs[1] = skillRank(snap.level) / 5;
+  }
   obs[2] = snap.hp / cfg.maxHp;
   obs[3] = moving ? 1 : 0;
   obs[4] = moving ? ch.moveDx : 0;

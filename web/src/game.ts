@@ -109,6 +109,7 @@ export interface Skill {
   traveled: number;
   alive: boolean;
   id: number;
+  touched?: boolean; // Poison pool: has damaged the robot at least once
 }
 
 export interface Enemy {
@@ -168,6 +169,9 @@ export class Game {
   enemies: Enemy[] = [];
   done = false;
   clicks = 0;
+  // per skill kind, for the result screen only (not part of the rules):
+  // skills cast, skills that hit, and damage taken
+  stats = { cast: [0, 0, 0], hit: [0, 0, 0], dmg: [0, 0, 0] };
 
   constructor(seed = 0, cfg: GameConfig = Config) {
     this.cfg = cfg;
@@ -311,6 +315,7 @@ export class Game {
       s = makeSkill(MW, e.aimX, e.aimY, 0, 0, c.mwRadius, c.mwDuration);
     }
     s.id = this.nextId++;
+    this.stats.cast[s.kind]++;
     this.skills.push(s);
     return s;
   }
@@ -354,6 +359,8 @@ export class Game {
         const mx = s.x + (s.dx * step) / 2, my = s.y + (s.dy * step) / 2;
         if (circleHitsRect(ch.x, ch.y, mx, my, s.dx, s.dy, halfLen, c.qWidth / 2, r)) {
           damage += skillDamage(Q, lv);
+          this.stats.hit[Q]++;
+          this.stats.dmg[Q] += skillDamage(Q, lv);
           s.alive = false;
         }
         s.x += s.dx * step;
@@ -363,11 +370,20 @@ export class Game {
       } else if (s.kind === XW) {
         s.timer -= dt;
         if (s.timer <= 1e-9) {
-          if (Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += skillDamage(XW, lv);
+          if (Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) {
+            damage += skillDamage(XW, lv);
+            this.stats.hit[XW]++;
+            this.stats.dmg[XW] += skillDamage(XW, lv);
+          }
           s.alive = false;
         }
       } else {
-        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) damage += skillDamage(MW, lv) * (2.0 - ch.hp / c.maxHp);
+        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) {
+          const d = skillDamage(MW, lv) * (2.0 - ch.hp / c.maxHp);
+          damage += d;
+          if (!s.touched) { s.touched = true; this.stats.hit[MW]++; }   // count each pool once
+          this.stats.dmg[MW] += d;
+        }
         s.timer -= dt;
         if (s.timer <= 1e-9) s.alive = false;
       }

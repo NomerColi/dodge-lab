@@ -37,7 +37,8 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
   starts a click. Walking: the move continues unless abort > 0 (then a new click; short direction = stop).
 - Limits: random 200-250 ms reaction delay on everything it sees, at least 100 ms between clicks, a small
   reward cost per click, aim/duration noise. It knows its own current click.
-- Observation: enemy level and rank, own HP and move, the 3 enemies (position, casting, the Archer's aim
+- Observation: own HP and move (the enemy level and rank were removed on 2026-11-13 at Cho's request;
+  slots 0-1 stay 0), the 3 enemies (position, casting, the Archer's aim
   only), up to 16 skills (nearest first) with type, position, direction, radius, timer and for Q the
   along/sideways distance. Network: shared per-skill encoder + pooling (OpenAI Five style, `dodge/policy.py`).
 - Reward per tick: +0.01 alive, minus damage x 10/max_hp, minus 0.02 per click. gamma 0.98 (about a
@@ -56,6 +57,11 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 | Clone of old dodger + PPO 2M (`runs/bc_ppo`) | 59.3 s | 99 |
 | `SmartDodger` (same limits as the AI) | 68.3 s | 28 |
 | Clone of SmartDodger + PPO (`runs/bc_smart_ppo`), **website model** | 70.1 s | 34 |
+
+No-level retrain (2026-11-13): `runs/bc_nolevel` 65.5 s, `runs/bc_nolevel_ppo` (500k checkpoint) 66.7 s on
+the 50 eval games and 64.5 s on 100 new games, vs 65.5 s for `bc_smart_ppo` on new games: no real loss.
+Older models can't be scored by `evaluate.py` any more (they expect the level). The website model is
+still `bc_smart_ppo` until Cho approves the swap (`policy.json` without `"sees_level": false` = level is fed).
 
 Lessons worth keeping:
 - The old dodger planned from its delayed view as if no time had passed; fixing that (SmartDodger)
@@ -78,6 +84,11 @@ Lessons worth keeping:
   values anywhere).
 - Anti-cheat: every human game uploads its seed and accepted clicks; the server replays it and the
   replayed time is what the leaderboard uses (one use per replay).
+- Added 2026-11-13: enemy models (Archer, Mage, Witch from `web/tools/blender/enemies.py`), a "what hit you"
+  table on the result panel (`Game.stats`, display only), a profile card above the leaderboard with a
+  profile window and a unique user ID per account (`DL-` + 8 characters, `GET /api/profile?user=` or
+  `?id=`; old accounts get one on first login or lookup), and a training-stage picker for Watch the AI
+  (`web/public/stages/`, written by `export_stages.py`; only the Final stage posts AI scores).
 - Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
   1000 / 370 / 200. Custom games are saved for training but never go on the leaderboard.
 

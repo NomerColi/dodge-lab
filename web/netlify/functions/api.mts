@@ -1,9 +1,10 @@
 // Leaderboard + accounts API (Netlify Function, data stored in Netlify Blobs).
 //
-//   POST /api/signup       {username, password}            -> {token, username}
-//   POST /api/login        {username, password}            -> {token, username}
+//   POST /api/signup       {username, password}            -> {token, username, id}
+//   POST /api/login        {username, password}            -> {token, username, id}
 //   POST /api/replay       {replay, time, token?}           -> {id, time}   (every human game)
 //   POST /api/score        {mode: "ai", time} or {mode: "human", replayId, token}
+//   GET  /api/profile?user=NAME or ?id=DL-XXXXXXXX  -> {id, username, created, best, games, average, rank}
 //   GET  /api/leaderboard        -> {players: top 10 by best time, ai: {best, games, average, top: 3 best runs}}
 //   GET  /api/replays?key=K&after=ID  -> {replays: [...], next}  (training data export; needs REPLAY_KEY)
 //
@@ -52,7 +53,7 @@ async function checkToken(token: unknown): Promise<string | null> {
 
 const validName = (u: unknown): u is string => typeof u === "string" && /^[A-Za-z0-9_]{3,16}$/.test(u);
 
-type User = { username: string; salt: string; hash: string; created: string };
+type User = { username: string; salt: string; hash: string; created: string; id?: string };
 type PlayerScore = { username: string; best: number; games: number; total: number; updated: string };
 type AiRun = { time: number; date: string };
 type AiStats = { best: number; games: number; total: number; top?: AiRun[] };
@@ -66,12 +67,30 @@ async function rulesHash() {
   const d = await crypto.subtle.digest("SHA-256", enc.encode(JSON.stringify(Config)));
   return b64(d).slice(0, 12);
 }
+
+// Every account has a short unique ID (like DL-7K3F9Q2A) that never changes, so two
+// players can be told apart whatever their names are. The "ids" store maps ID -> user key.
+// Accounts made before IDs existed get one the first time they log in or are looked up.
+const ID_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O or 1/I/L
+const USER_ID = /^DL-[2-9A-HJKMNP-Z]{8}$/;
+async function ensureId(users: ReturnType<typeof getStore>, ids: ReturnType<typeof getStore>, key: string, user: User) {
+  if (user.id) return user.id;
+  for (;;) {
+    const id = "DL-" + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => ID_CHARS[b % ID_CHARS.length]).join("");
+    if (await ids.get(id)) continue; // taken (very unlikely): draw again
+    await ids.set(id, key);
+    user.id = id;
+    await users.setJSON(key, user);
+    return id;
+  }
+}
 const REPLAY_ID = /^\d{4}-\d{2}-\d{2}\/\d+-[A-Za-z0-9_-]{8}$/;
 
 export default async (req: Request) => {
   const users = getStore("users");
   const scores = getStore("scores");
   const replays = getStore("replays");
+  const ids = getStore("ids");
   const route = new URL(req.url).pathname.replace(/^\/api\//, "");
 
   try {
@@ -85,6 +104,25 @@ export default async (req: Request) => {
           username: p.username, best: p.best, games: p.games, average: p.total / Math.max(p.games, 1),
         })),
         ai: { best: ai.best, games: ai.games, average: ai.total / Math.max(ai.games, 1), top: ai.top ?? [] },
+      });
+    }
+
+    if (req.method === "GET" && route === "profile") {
+      const params = new URL(req.url).searchParams;
+      const wantedId = (params.get("id") ?? "").toUpperCase();
+      let key = (params.get("user") ?? "").toLowerCase();
+      if (!key && USER_ID.test(wantedId)) key = (await ids.get(wantedId)) ?? "";
+      if (!validName(key)) return json({ error: "No such player" }, 404);
+      const user = (await users.get(key, { type: "json" })) as User | null;
+      if (!user) return json({ error: "No such player" }, 404);
+      const id = await ensureId(users, ids, key, user);
+      const { blobs } = await scores.list({ prefix: "player/" });
+      const all = (await Promise.all(blobs.map((b) => scores.get(b.key, { type: "json" })))) as PlayerScore[];
+      const mine = all.find((p) => p.username.toLowerCase() === key);
+      return json({
+        id, username: user.username, created: user.created,
+        best: mine?.best ?? 0, games: mine?.games ?? 0, average: mine ? mine.total / Math.max(mine.games, 1) : 0,
+        rank: mine ? 1 + all.filter((p) => p.best > mine.best).length : null, players: all.length,
       });
     }
 
@@ -113,12 +151,12 @@ export default async (req: Request) => {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const user: User = { username, salt: b64(salt), hash: await hashPassword(password, salt), created: new Date().toISOString() };
         await users.setJSON(key, user);
-        return json({ token: await makeToken(username), username });
+        return json({ token: await makeToken(username), username, id: await ensureId(users, ids, key, user) });
       }
       if (!existing || (await hashPassword(password, Buffer.from(existing.salt, "base64url"))) !== existing.hash) {
         return json({ error: "Wrong username or password" }, 401);
       }
-      return json({ token: await makeToken(existing.username), username: existing.username });
+      return json({ token: await makeToken(existing.username), username: existing.username, id: await ensureId(users, ids, key, existing) });
     }
 
     if (route === "replay") {

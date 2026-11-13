@@ -13,6 +13,9 @@ runs/*
 !runs/scratch_2m/
 !runs/bc_smart/
 !runs/bc_smart_ppo/
+!runs/bc_nolevel/
+!runs/bc_nolevel_e1/
+!runs/bc_nolevel_ppo/
 web/tools/parity_trace.json
 .DS_Store
 data/

@@ -208,9 +208,13 @@ const enemyMeshes = ENEMY_NAMES.map((_name, k) => {
   const body = new THREE.Mesh(new THREE.CylinderGeometry(36, 44, 120, 20),
     new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
   body.position.y = 60;
+  body.name = "body";
   const head = new THREE.Mesh(new THREE.SphereGeometry(30, 20, 14),
     new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.4 }));
   head.position.y = 145;
+  head.name = "head";
+  const model = new THREE.Group(); // the Blender model goes in here; it turns to face the robot
+  model.name = "model";
   const foot = new THREE.Mesh(new THREE.RingGeometry(58, 65, 40),
     new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.8 }));
   foot.rotation.x = -Math.PI / 2;
@@ -227,10 +231,21 @@ const enemyMeshes = ENEMY_NAMES.map((_name, k) => {
   const turn = new THREE.Group(); // rotates the aim line on the ground
   turn.name = "turn";
   turn.add(aim);
-  g.add(body, head, foot, cast, turn, nameTag(k, color), levelRing());
+  g.add(body, head, model, foot, cast, turn, nameTag(k, color), levelRing());
   g.visible = false;
   scene.add(g);
   return g;
+});
+// low-poly Archer, Mage and Witch made in Blender (tools/blender/enemies.py); the
+// cylinders above stay until the models load, or if they fail to load
+["archer", "mage", "witch"].forEach((file, k) => {
+  new GLTFLoader().load(`${import.meta.env.BASE_URL}models/${file}.glb`, (gltf) => {
+    gltf.scene.scale.setScalar(125); // the models are ~1.7 units tall and face +x
+    const m = enemyMeshes[k];
+    m.getObjectByName("model")!.add(gltf.scene);
+    m.getObjectByName("body")!.visible = m.getObjectByName("head")!.visible = false;
+    m.getObjectByName("tag")!.position.y = 250;
+  }, undefined, (err) => console.warn(`${file} model failed to load`, err));
 });
 
 // one mesh group per skill, reused by id
@@ -296,20 +311,66 @@ let busy = false;
 // in dev the files come straight from node_modules; the build serves copies from /ort
 ort.env.wasm.wasmPaths = import.meta.env.DEV ? "/node_modules/onnxruntime-web/dist/" : import.meta.env.BASE_URL + "ort/";
 ort.env.wasm.numThreads = 1;
-let session: ort.InferenceSession | null = null;
+// Watch the AI can show the model at different points of its training. "final" is the
+// website model (policy.onnx); the others are exported next to it by export_stages.py.
+const STAGES = [
+  { id: "untrained", file: "stages/untrained.onnx" },
+  { id: "early", file: "stages/early.onnx" },
+  { id: "clone", file: "stages/clone.onnx" },
+  { id: "final", file: "policy.onnx" },
+];
+let stage = "final";
+let session: ort.InferenceSession | null = null; // the model of the chosen stage, once it has loaded
+const stageSessions = new Map<string, Promise<ort.InferenceSession>>();
+function loadStage(id: string) {
+  let p = stageSessions.get(id);
+  if (!p) {
+    p = ort.InferenceSession.create(STAGES.find((x) => x.id === id)!.file)
+      // a test run catches a model trained on an older version of the game
+      .then((x) => x.run({ obs: new ort.Tensor("float32", new Float32Array(OBS_DIM), [1, OBS_DIM]) }).then(() => x));
+    stageSessions.set(id, p);
+  }
+  return p;
+}
 const aiBtn = $<HTMLButtonElement>("ai-btn");
+const customAiBtn = $<HTMLButtonElement>("custom-ai");
 const aiStatus = $("ai-status");
-aiBtn.disabled = true;
-$<HTMLButtonElement>("custom-ai").disabled = true;
 applyStatic();
-aiStatus.textContent = t("loadingAi");
-ort.InferenceSession.create("policy.onnx")
-  // a test run catches a model trained on an older version of the game
-  .then((s) => s.run({ obs: new ort.Tensor("float32", new Float32Array(OBS_DIM), [1, OBS_DIM]) }).then(() => s))
-  .then((s) => { session = s; aiBtn.disabled = false; $<HTMLButtonElement>("custom-ai").disabled = false; aiStatus.textContent = ""; })
-  .catch(() => { aiStatus.dataset.state = "fail"; aiStatus.textContent = t("aiNotTrained"); });
-// when the current model was exported (written by export_onnx.py next to policy.onnx)
-let aiInfo: { model: string; exported: string } | null = null;
+// average survival of each stage over the 50 test games (written by export_stages.py)
+let stageStats: Record<string, number> = {};
+function drawStages() {
+  $("stages").innerHTML = STAGES.map((x) =>
+    `<button type="button" class="chip${x.id === stage ? " active" : ""}" data-stage="${x.id}">${dict().stageNames[x.id]}</button>`).join("");
+  const avg = stageStats[stage];
+  $("stage-note").textContent = dict().stageNotes[stage] + (avg ? " " + t("stageAvg", { avg: avg.toFixed(1) }) : "");
+}
+function selectStage(id: string) {
+  stage = id;
+  session = null;
+  aiBtn.disabled = customAiBtn.disabled = true;
+  aiStatus.dataset.state = "";
+  aiStatus.textContent = t("loadingAi");
+  drawStages();
+  loadStage(id).then((x) => {
+    if (stage !== id) return;
+    session = x;
+    aiBtn.disabled = customAiBtn.disabled = false;
+    aiStatus.textContent = "";
+  }).catch(() => {
+    if (stage !== id) return;
+    if (id !== "final") selectStage("final"); // that stage's file is missing: back to the website model
+    else { aiStatus.dataset.state = "fail"; aiStatus.textContent = t("aiNotTrained"); }
+  });
+}
+$("stages").addEventListener("click", (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>("[data-stage]")?.dataset.stage;
+  if (id && id !== stage) selectStage(id);
+});
+selectStage("final");
+fetch("stages/stages.json").then((r) => (r.ok ? r.json() : {})).then((j) => { stageStats = j; drawStages(); }).catch(() => {});
+// when the current model was exported (written by export_onnx.py next to policy.onnx).
+// sees_level is false for models trained without the enemy level in their observation.
+let aiInfo: { model: string; exported: string; sees_level?: boolean } | null = null;
 function showAiInfo() {
   if (!aiInfo) return;
   const date = new Date(aiInfo.exported).toLocaleString(getLang() === "ko" ? "ko-KR" : "en-US",
@@ -319,7 +380,8 @@ function showAiInfo() {
 fetch("policy.json").then((r) => (r.ok ? r.json() : null)).then((j) => { aiInfo = j; showAiInfo(); }).catch(() => {});
 
 async function aiAction(g: Game): Promise<Float32Array> {
-  const obs = encodeObservation(view.get(), g);
+  const seesLevel = stage === "final" && (aiInfo?.sees_level ?? true);
+  const obs = encodeObservation(view.get(), g, seesLevel);
   const out = await session!.run({ obs: new ort.Tensor("float32", obs, [1, OBS_DIM]) });
   return out.action.data as Float32Array;
 }
@@ -388,6 +450,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (activePointer === null || e.pointerId === activePointer) mouse = { clientX: e.clientX, clientY: e.clientY };
 });
 window.addEventListener("keydown", (e) => {
+  if (e.target instanceof HTMLInputElement) return; // typing a username or password
   if (e.key.toLowerCase() === "m") toggleMute();
   if (e.key.toLowerCase() === "y") toggleCamLock();
   if (e.code === "Space") { spaceHeld = true; e.preventDefault(); }
@@ -529,6 +592,9 @@ onLangChange(() => {
   } else for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(1);
   if (!$("over").classList.contains("hidden")) $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
   showAiInfo();
+  drawStages();
+  if (!$("over").classList.contains("hidden")) showHits();
+  if (!$("profile").classList.contains("hidden")) openProfile(shownProfile);
   if (!session) aiStatus.textContent = aiStatus.textContent ? t(aiStatus.dataset.state === "fail" ? "aiNotTrained" : "loadingAi") : "";
   renderScores();
 });
@@ -553,7 +619,10 @@ function finish() {
   $("over-time").textContent = time.toFixed(1);
   $("over-detail").textContent = custom
     ? t("customOver", { hp: custom.maxHp, speed: custom.moveSpeed, ah: custom.ahFixed < 0 ? t("grows") : custom.ahFixed })
+    : mode === "ai" && stage !== "final"
+    ? t("overDetailStage", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), stage: dict().stageNames[stage] })
     : t("overDetail", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), who: mode === "ai" ? t("whoAi") : t("whoPlayer"), best: bestOf(mode).toFixed(1) });
+  showHits();
   $("over").classList.remove("hidden");
   $("board").classList.remove("hidden");
   // clicks meant for the game can still be coming in when the result appears:
@@ -561,6 +630,29 @@ function finish() {
   document.body.classList.add("just-over");
   setTimeout(() => document.body.classList.remove("just-over"), 800);
   renderScores();
+}
+
+// "what hit you": per skill, how many were cast, how many hit, and the damage they did
+function showHits() {
+  const g = game;
+  if (!g) return;
+  const { cast, hit, dmg } = g.stats;
+  // skills still in play when the game ended were neither dodged nor (for a pool not yet touched) a hit
+  const open = [0, 0, 0];
+  for (const sk of g.skills) if (sk.alive && !sk.touched) open[sk.kind]++;
+  const total = Math.max(dmg[0] + dmg[1] + dmg[2], 1e-9);
+  const cols = dict().hitsCols;
+  const rows = [Q, XW, MW].map((k) => {
+    const dodged = Math.max(cast[k] - hit[k] - open[k], 0);
+    const share = (dmg[k] / total) * 100;
+    return `<tr><td><i class="sw ${["q", "xw", "mw"][k]}"></i>${dict().skills[k]}</td><td>${hit[k]}</td><td>${dodged}</td>`
+      + `<td>${dmg[k].toFixed(0)} <span class="muted">(${share.toFixed(0)}%)</span>`
+      + `<i class="bar" style="width:${share.toFixed(0)}%;background:var(--${["q", "xw", "mw"][k]})"></i></td></tr>`;
+  }).join("");
+  const n = cast[0] + cast[1] + cast[2] - open[0] - open[1] - open[2];
+  const d = n - hit[0] - hit[1] - hit[2];
+  $("over-hits").innerHTML = `<table><tr><th>${cols[0]}</th><th>${cols[1]}</th><th>${cols[2]}</th><th>${cols[3]}</th></tr>${rows}</table>`
+    + `<p class="muted">${t(mode === "ai" ? "hitsSummaryAi" : "hitsSummary", { d, n, pct: n ? Math.round((d / n) * 100) : 0 })}</p>`;
 }
 
 async function frame(now: number) {
@@ -636,6 +728,9 @@ function draw(alpha: number) {
       const turn = m.getObjectByName("turn")!;
       cast.visible = casting;
       turn.visible = casting && e.kind === Q;
+      // enemies face the robot, or where they aim while casting
+      const [fx, fy] = casting ? [e.aimX - e.x, e.aimY - e.y] : [ch.x - e.x, ch.y - e.y];
+      if (fx || fy) m.getObjectByName("model")!.rotation.y = -Math.atan2(fy, fx);
       if (casting) cast.scale.setScalar(1 + 0.3 * (1 - e.casting / Config.castTime));
       if (casting && e.kind === Q) {
         const dx = e.aimX - e.x, dy = e.aimY - e.y;
@@ -671,10 +766,13 @@ let replayUpload: Promise<{ id: string; time: number }> | null = null;
 const account = {
   get token() { try { return localStorage.getItem("dodge-token"); } catch { return null; } },
   get name() { try { return localStorage.getItem("dodge-user"); } catch { return null; } },
-  set(token: string | null, name: string | null) {
+  get id() { try { return localStorage.getItem("dodge-uid"); } catch { return null; } }, // unique user ID, like DL-7K3F9Q2A
+  set(token: string | null, name: string | null, id: string | null = null) {
     try {
       if (token && name) { localStorage.setItem("dodge-token", token); localStorage.setItem("dodge-user", name); }
       else { localStorage.removeItem("dodge-token"); localStorage.removeItem("dodge-user"); }
+      if (token && name && id) localStorage.setItem("dodge-uid", id);
+      else localStorage.removeItem("dodge-uid");
     } catch { /* storage blocked */ }
   },
 };
@@ -704,15 +802,14 @@ function bestOf(m: Mode) {
 
 async function renderScores() {
   const me = account.name;
-  $("account-line").innerHTML = me ? t("loggedInAs", { name: escapeHtml(me) }) : "";
-  $("logout")?.addEventListener("click", (e) => { e.preventDefault(); account.set(null, null); renderScores(); });
-  const row = (rank: number, name: string, time: number, cls = "") =>
-    `<tr><td class="rank">${rank}.</td><td class="${cls}">${name}</td><td>${time.toFixed(1)} s</td></tr>`;
+  drawMeCard();
+  const row = (rank: number, name: string, time: number, cls = "", user = "") =>
+    `<tr><td class="rank">${rank}.</td><td class="${cls}"${user ? ` data-user="${user}"` : ""}>${name}</td><td>${time.toFixed(1)} s</td></tr>`;
   const empty = (text: string) => `<tr><td class="muted" colspan="3">${text}</td></tr>`;
   try {
     const b: Board = await api("leaderboard");
     $("players").innerHTML = b.players.map((p, i) =>
-      row(i + 1, `${escapeHtml(p.username)} <span class="muted small">${t("games", { n: p.games })}</span>`, p.best, p.username === me ? "me" : ""),
+      row(i + 1, `${escapeHtml(p.username)} <span class="muted small">${t("games", { n: p.games })}</span>`, p.best, p.username === me ? "me" : "", escapeHtml(p.username)),
     ).join("") || empty(t("noPlayers"));
     $("ai-runs").innerHTML = b.ai.top.map((r, i) =>
       row(i + 1, `🤖 AI <span class="muted small">${new Date(r.date).toLocaleDateString()}</span>`, r.time),
@@ -726,6 +823,93 @@ async function renderScores() {
     $("ai-runs").innerHTML = runs("ai", 3).map((s, i) => row(i + 1, "🤖 AI", s.time)).join("") || empty(t("noAiGames"));
   }
 }
+
+// ---------- profile card (above the leaderboard) and profile window ----------
+type Profile = { id: string; username: string; created: string; best: number; games: number; average: number;
+  rank: number | null; players: number };
+let shownProfile: string | null = null; // whose profile is open (null: a guest's log-in form)
+
+function paintAvatar(el: HTMLElement, name: string | null) {
+  el.textContent = name ? name[0].toUpperCase() : "?";
+  let h = 0;
+  for (const c of name ?? "") h = (h * 31 + c.charCodeAt(0)) % 360;
+  el.style.background = name ? `hsl(${h} 70% 68%)` : "";
+}
+
+function drawMeCard() {
+  const me = account.name;
+  paintAvatar($("me-avatar"), me);
+  $("me-name").textContent = me ?? t("guest");
+  $("me-sub").textContent = me ? (account.id ? `ID ${account.id}` : "") : t("guestSub");
+  // someone who logged in before user IDs existed: fetch theirs once
+  if (me && !account.id) {
+    api("profile?user=" + encodeURIComponent(me)).then((p: Profile) => {
+      if (account.name !== me) return;
+      account.set(account.token, me, p.id);
+      $("me-sub").textContent = `ID ${p.id}`;
+    }).catch(() => {});
+  }
+}
+
+async function openProfile(name: string | null) {
+  shownProfile = name;
+  const mine = !!name && name === account.name;
+  paintAvatar($("pf-avatar"), name);
+  $("pf-name").textContent = name ?? t("guest");
+  $("pf-id-line").classList.toggle("hidden", !name);
+  $("pf-id").textContent = mine && account.id ? account.id : "…";
+  $("pf-copy").textContent = t("copy");
+  $("pf-form").classList.toggle("hidden", !!name);
+  $("pf-logout").classList.toggle("hidden", !mine);
+  $("pf-error").textContent = "";
+  $("pf-note").textContent = name ? t("pfIdNote") : t("pfGuestNote");
+  $("pf-stats").innerHTML = "";
+  $("profile").classList.remove("hidden");
+  if (!name) return;
+  $("pf-stats").innerHTML = `<div><span>${t("pfLoading")}</span><b>&nbsp;</b></div>`;
+  try {
+    const p: Profile = await api("profile?user=" + encodeURIComponent(name));
+    if (shownProfile !== name) return;
+    if (mine && account.id !== p.id) { account.set(account.token, name, p.id); drawMeCard(); }
+    $("pf-id").textContent = p.id;
+    const cell = (label: string, value: string) => `<div><span>${label}</span><b>${value}</b></div>`;
+    const joined = new Date(p.created).toLocaleDateString(getLang() === "ko" ? "ko-KR" : "en-US", { dateStyle: "medium" });
+    $("pf-stats").innerHTML =
+      cell(t("pfRank"), p.rank ? t("pfRankVal", { r: p.rank, n: p.players }) : "–")
+      + cell(t("pfBest"), p.games ? p.best.toFixed(1) + " s" : "–")
+      + cell(t("pfAvg"), p.games ? p.average.toFixed(1) + " s" : "–")
+      + cell(t("pfGames"), String(p.games))
+      + cell(t("pfJoined"), joined);
+  } catch {
+    if (shownProfile === name) $("pf-stats").innerHTML = `<div><span>${t("pfOffline")}</span><b>&nbsp;</b></div>`;
+  }
+}
+const closeProfile = () => $("profile").classList.add("hidden");
+$("me-card").addEventListener("click", () => openProfile(account.name));
+$("players").addEventListener("click", (e) => {
+  const user = (e.target as HTMLElement).closest<HTMLElement>("[data-user]")?.dataset.user;
+  if (user) openProfile(user);
+});
+$("pf-close").addEventListener("click", closeProfile);
+$("pf-logout").addEventListener("click", () => { account.set(null, null); closeProfile(); renderScores(); });
+$("pf-copy").addEventListener("click", () => {
+  navigator.clipboard?.writeText($("pf-id").textContent ?? "").then(() => { $("pf-copy").textContent = t("copied"); }).catch(() => {});
+});
+async function profileAuth(kind: "login" | "signup") {
+  try {
+    const r = await api(kind, { username: $<HTMLInputElement>("pf-username").value.trim(), password: $<HTMLInputElement>("pf-password").value });
+    account.set(r.token, r.username, r.id);
+    $<HTMLInputElement>("pf-password").value = "";
+    renderScores();
+    // a finished game that was waiting for a log-in gets saved now
+    if (pendingTime !== null && !$("over").classList.contains("hidden")) postHuman(pendingTime);
+    openProfile(r.username);
+  } catch (e) {
+    $("pf-error").textContent = (e as Error).message;
+  }
+}
+$("pf-form").addEventListener("submit", (e) => { e.preventDefault(); profileAuth("login"); });
+$("pf-signup").addEventListener("click", () => profileAuth("signup"));
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -757,7 +941,7 @@ async function authAndSave(kind: "login" | "signup") {
   const password = $<HTMLInputElement>("password").value;
   try {
     const r = await api(kind, { username, password });
-    account.set(r.token, r.username);
+    account.set(r.token, r.username, r.id);
     $("auth-error").textContent = "";
     if (pendingTime !== null) await postHuman(pendingTime);
   } catch (e) {
@@ -774,13 +958,14 @@ function saveCustom(time: number) {
 }
 
 function showModeLabel() {
-  const base = mode === "ai" ? t("aiPlaying") : t("you");
+  const base = mode === "ai" ? t("aiPlaying") + (stage === "final" ? "" : ` · ${dict().stageNames[stage]}`) : t("you");
   $("mode-label").textContent = custom ? `${base} (${t("customLabel")})` : base;
 }
 
 function saveScore(m: Mode, time: number) {
-  saveLocal(m, time);
   $("save-box").classList.add("hidden");
+  if (m === "ai" && stage !== "final") return; // earlier training stages stay off the leaderboard
+  saveLocal(m, time);
   if (m === "ai") {
     api("score", { mode: "ai", time }).catch(() => {});
     return;

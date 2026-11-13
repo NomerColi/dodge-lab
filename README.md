@@ -144,6 +144,44 @@ Fine-tuning `runs/bc_smart_ppo` for 1M steps on normal, busy or half-busy games 
 On the website, Custom game → **Busy practice** fills in the same settings (health 1000, ability haste
 200). `bc.py --include-busy` learns from those games along with normal ones, but from no other custom games.
 
+### No enemy level in the observation (2026-11-13)
+
+The agent no longer sees the enemy level or skill rank (`obs[0]` and `obs[1]` stay 0, so the layout
+and network are unchanged). Models trained before this (`runs/bc_smart_ppo` and older) expect those
+two inputs, so `evaluate.py` no longer scores them correctly; their numbers below are from before the
+change. The website keeps feeding the level to a model whose `policy.json` lacks `"sees_level": false`.
+
+Retrained the same way as `bc_smart_ppo` (clone of SmartDodger, then PPO with the critic warm-up):
+
+| Agent (no level) | 50 eval games | 100 new games (seeds 20000+) | Clicks/min |
+|---|---|---|---|
+| Untrained network (`runs/untrained`) | 17.4 s | | 0 |
+| Clone, 1 epoch (`runs/bc_nolevel_e1`) | 25.9 s | 25.7 s | 16 |
+| Clone, 30 epochs (`runs/bc_nolevel`) | 65.5 s | 64.6 s | 32 |
+| Clone + PPO 500k (`runs/bc_nolevel_ppo`, best checkpoint) | 66.7 s | 64.5 s | 32 |
+| Clone + PPO 1M | 64.1 s | 60.3 s | 31 |
+| For comparison, with the level: `runs/bc_smart_ppo` | 70.1 s | 65.5 s | 34 |
+
+So hiding the level costs nothing measurable on new games (64.5 s vs 65.5 s, each +-1.4 s).
+
+```bash
+python bc.py --fake-scripted 200 --teacher smart --name bc_nolevel
+python train.py --name bc_nolevel_ppo --init runs/bc_nolevel/model.zip --steps 1000000 --envs 32 \
+    --threads 4 --lr 1e-4 --log-std -2 --critic-warmup 300000 --save-every 250000
+```
+
+### Training stages on the website
+
+"Watch the AI" has a stage picker: Untrained, Early imitation (1 epoch), Imitation only, Final.
+`export_stages.py` writes the first three to `web/public/stages/*.onnx` plus `stages.json` (mean
+survival per stage, shown in the menu). Only the Final stage's games go on the AI leaderboard.
+
+```bash
+python bc.py --fake-scripted 200 --teacher smart --name bc_nolevel_e1 --epochs 1
+python export_stages.py --early runs/bc_nolevel_e1/model.zip --clone runs/bc_nolevel/model.zip \
+    --final runs/bc_nolevel_ppo/model.zip
+```
+
 ## Run the website locally
 
 Needs Node.js 20+.

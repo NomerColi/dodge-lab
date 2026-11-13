@@ -83,6 +83,12 @@ const cu = await call("POST", "replay", { replay: cg.replay, time: cg.time, toke
 check("custom game saved and verified", cu.status === 200 && cu.data.verified && cg.time > 0, cu);
 check("custom game kept off the leaderboard", (await call("POST", "score", { mode: "human", replayId: cu.data.id, token: l.data.token })).status === 400);
 check("silly custom rules refused", (await call("POST", "replay", { replay: { ...cg.replay, custom: { maxHp: 1e9, moveSpeed: 600, ahFixed: 0 } }, time: 1 })).status === 400);
+const pf = await call("GET", "profile?user=CHO");
+check("profile has a user ID and stats", pf.status === 200 && /^DL-[2-9A-HJKMNP-Z]{8}$/.test(pf.data.id) && pf.data.id === s1.data.id && pf.data.id === l.data.id
+  && pf.data.games === 2 && pf.data.best === cho.best && pf.data.rank >= 1 && pf.data.players === 2, pf.data);
+const pf2 = await call("GET", "profile?id=" + s2.data.id);
+check("profile lookup by ID, IDs differ", pf2.status === 200 && pf2.data.username === "rival" && pf2.data.id !== pf.data.id, pf2.data);
+check("unknown profile refused", (await call("GET", "profile?user=nobody")).status === 404 && (await call("GET", "profile?id=DL-22222222")).status === 404);
 check("replay export needs the key", (await call("GET", "replays?key=nope")).status === 403);
 const ex = await call("GET", "replays?key=export-key");
 check("replay export", ex.status === 200 && ex.data.replays.length === 5 && ex.data.replays.every((r: { replay: unknown }) => !!r.replay), ex.data.replays?.length);
