@@ -56,12 +56,13 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 | PPO level curriculum (`runs/ppo_curriculum`, ~11M steps total) | 58.4 s | 70 |
 | Clone of old dodger + PPO 2M (`runs/bc_ppo`) | 59.3 s | 99 |
 | `SmartDodger` (same limits as the AI) | 68.3 s | 28 |
-| Clone of SmartDodger + PPO (`runs/bc_smart_ppo`), **website model** | 70.1 s | 34 |
+| Clone of SmartDodger + PPO (`runs/bc_smart_ppo`), saw the level | 70.1 s | 34 |
+| Same without the level (`runs/bc_nolevel_ppo`), **website model** | 66.7 s | 32 |
 
 No-level retrain (2026-11-13): `runs/bc_nolevel` 65.5 s, `runs/bc_nolevel_ppo` (500k checkpoint) 66.7 s on
 the 50 eval games and 64.5 s on 100 new games, vs 65.5 s for `bc_smart_ppo` on new games: no real loss.
-Older models can't be scored by `evaluate.py` any more (they expect the level). The website model is
-still `bc_smart_ppo` until Cho approves the swap (`policy.json` without `"sees_level": false` = level is fed).
+Older models can't be scored by `evaluate.py` any more (they expect the level). Cho approved the swap on 2026-11-13: the
+website model is now `bc_nolevel_ppo` (`policy.json` has `"sees_level": false`; without it the level is fed).
 
 Lessons worth keeping:
 - The old dodger planned from its delayed view as if no time had passed; fixing that (SmartDodger)

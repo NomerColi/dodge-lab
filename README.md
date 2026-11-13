@@ -163,6 +163,7 @@ Retrained the same way as `bc_smart_ppo` (clone of SmartDodger, then PPO with th
 | For comparison, with the level: `runs/bc_smart_ppo` | 70.1 s | 65.5 s | 34 |
 
 So hiding the level costs nothing measurable on new games (64.5 s vs 65.5 s, each +-1.4 s).
+The website model is `runs/bc_nolevel_ppo` since 2026-11-13 (30 browser games with `tools/ai-eval.ts`: 68.1 s).
 
 ```bash
 python bc.py --fake-scripted 200 --teacher smart --name bc_nolevel
