@@ -26,7 +26,8 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
   - Laser: straight skillshot, the most damage (moving rectangle, swept per tick).
   - Mortar: delayed circle with a ground warning (radius 180, 1.0 s).
   - Plasma pool: zone with damage every 0.5 s, the least damage (more at low health).
-- Enemies gain a level every 12 s (max 20); skills rank up at levels 1/3/5/7/9, and ability haste grows
+- Enemies gain a level every 12 s (max 20); skills rank up at levels 1/3/5/7/9, and ability haste (shown on
+  the site as "Overclock" with a %, Cho's request 2026-11-14; still `ah`/`ability_haste` in code) grows
   10 per level up to 100 (cooldowns / (1 + AH/100)). On 2026-11-14 Cho had every wiki-derived value
   changed to the game's own numbers (README "Game rules"), including speed 370 -> 360; SmartDodger now 62.2 s.
   See the Barrage note under Website for the current numbers.

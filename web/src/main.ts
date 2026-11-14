@@ -631,7 +631,7 @@ function updateLevels(g: Game) {
     shownLevel = lv;
     const r = skillRank(lv);
     $("enemy-lv").textContent = String(lv);
-    $("enemy-ah").textContent = g.abilityHaste().toFixed(1).replace(/\.0$/, "");
+    $("enemy-ah").textContent = g.abilityHaste().toFixed(1).replace(/\.0$/, "") + "%"; // "overclock" on screen (ability haste in code)
     $("skill-ranks").innerHTML = [Q, XW, MW].map((k) => {
       const dmg = skillDamage(k, lv);
       const text = k === MW ? t("perTick", { a: dmg.toFixed(0), b: (2 * dmg).toFixed(0) }) : t("dmg", { n: dmg.toFixed(0) });
@@ -732,7 +732,7 @@ function finish() {
   $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
   $("over-time").textContent = time.toFixed(1);
   $("over-detail").textContent = custom
-    ? t("customOver", { hp: custom.maxHp, speed: custom.moveSpeed, ah: custom.ahFixed < 0 ? t("grows") : custom.ahFixed })
+    ? t("customOver", { hp: custom.maxHp, speed: custom.moveSpeed, ah: custom.ahFixed < 0 ? t("grows") : custom.ahFixed + "%" })
     : mode === "ai" && stage !== "final"
     ? t("overDetailStage", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), stage: dict().stageNames[stage] })
     : t("overDetail", { cpm: (g.clicks / Math.max(time, 1e-6) * 60).toFixed(0), who: mode === "ai" ? t("whoAi") : t("whoPlayer"), best: bestOf(mode).toFixed(1) });
@@ -1200,7 +1200,7 @@ function showCustom() {
   ahIn.value = String(Math.max(customRules.ahFixed, 0));
   $("hp-val").textContent = String(customRules.maxHp);
   $("speed-val").textContent = String(customRules.moveSpeed);
-  $("ah-val").textContent = customRules.ahFixed < 0 ? t("grows") : String(customRules.ahFixed);
+  $("ah-val").textContent = customRules.ahFixed < 0 ? t("grows") : customRules.ahFixed + "%";
   try { localStorage.setItem("dodge-custom", JSON.stringify(customRules)); } catch { /* storage blocked */ }
 }
 hpIn.addEventListener("input", () => { customRules.maxHp = Number(hpIn.value); showCustom(); });

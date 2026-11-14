@@ -220,7 +220,7 @@ SmartDodger averages 46.3 s and the website AI (trained on the first rules) 40.2
 
 - The view is 1800 x 1000 and follows the champion, like a locked camera, so there are no walls.
   The champion (the robot) has radius 70, speed 360 and 600 HP.
-- Enemies level up every 12 s (up to 20) and gain 10 ability haste per level, up to 100 at
+- Enemies level up every 12 s (up to 20) and gain 10 ability haste ("overclock" on the website) per level, up to 100 at
   level 11 (120 s). Cooldowns are divided by 1 + AH / 100. Each enemy's skill reaches rank
   1/2/3/4/5 at level 1/3/5/7/9. The web game shows the level on each enemy, the current ranks,
   damage and cooldowns in the HUD, and a banner on every level-up.
