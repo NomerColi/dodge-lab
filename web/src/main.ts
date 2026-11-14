@@ -117,10 +117,22 @@ scene.add(champ);
 // screen-cube robot made in Blender (robot_b in tools/blender/robot_samples.py); the
 // cylinder above stays until it loads, or if it fails to load
 const robot = new THREE.Group();
+const robotEyes: THREE.Mesh[] = [];
+let nextBlink = performance.now() + 2000;
 champ.add(robot);
 new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
   gltf.scene.scale.setScalar(125); // the model is ~1.35 units tall and faces +x
   robot.add(gltf.scene);
+  // the eyes (the glowing "eye" material) get their own pivot so they can blink in place
+  gltf.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || (mesh.material as THREE.Material).name !== "eye") return;
+    mesh.geometry.computeBoundingBox();
+    const c = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
+    mesh.geometry.translate(-c.x, -c.y, -c.z);
+    mesh.position.add(c);
+    robotEyes.push(mesh);
+  });
   body.visible = head.visible = false;
 }, undefined, (err) => console.warn("robot model failed to load", err));
 
@@ -791,6 +803,11 @@ function draw(alpha: number) {
     if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
     // small hop while walking
     robot.position.y = ch.moveLeft > 0 && running ? Math.abs(Math.sin(performance.now() / 70)) * 7 : 0;
+    // blink every 2-5 s: the eyes squash shut and open again over 160 ms
+    const sinceBlink = performance.now() - nextBlink;
+    if (sinceBlink > 160) nextBlink = performance.now() + 2000 + Math.random() * 3000;
+    const lid = sinceBlink >= 0 && sinceBlink <= 160 ? Math.max(0.1, Math.abs(1 - sinceBlink / 80)) : 1;
+    for (const eye of robotEyes) eye.scale.y = lid;
 
     const now = performance.now();
     updateEffects(now);
