@@ -3,9 +3,10 @@
 //   POST /api/signup       {username, password}            -> {token, username, id}
 //   POST /api/login        {username, password}            -> {token, username, id}
 //   POST /api/replay       {replay, time, token?}           -> {id, time}   (every human game)
-//   POST /api/score        {mode: "ai", time} or {mode: "human", replayId, token}
+//   POST /api/score        {mode: "ai", time, variant?} or {mode: "human", replayId, token}
 //   GET  /api/profile?user=NAME or ?id=DL-XXXXXXXX  -> {id, username, created, best, games, average, rank}
-//   GET  /api/leaderboard        -> {players: top 10 by best time, ai: {best, games, average, top: 3 best runs}}
+//   GET  /api/leaderboard?variant=barrage -> {players: top 10 by best time, ai: {best, games, average, top: 3 best runs}}
+//        (Classic and Barrage have separate boards; Barrage keys start with "barrage/")
 //   GET  /api/replays?key=K&after=ID  -> {replays: [...], next}  (training data export; needs REPLAY_KEY)
 //
 // A human game is saved as its seed plus the player's clicks. The server replays it
@@ -95,9 +96,10 @@ export default async (req: Request) => {
 
   try {
     if (req.method === "GET" && route === "leaderboard") {
-      const { blobs } = await scores.list({ prefix: "player/" });
+      const pre = new URL(req.url).searchParams.get("variant") === "barrage" ? "barrage/" : "";
+      const { blobs } = await scores.list({ prefix: pre + "player/" });
       const players = (await Promise.all(blobs.map((b) => scores.get(b.key, { type: "json" })))) as PlayerScore[];
-      const ai = ((await scores.get("ai", { type: "json" })) as AiStats | null) ?? { best: 0, games: 0, total: 0 };
+      const ai = ((await scores.get(pre + "ai", { type: "json" })) as AiStats | null) ?? { best: 0, games: 0, total: 0 };
       players.sort((a, b) => b.best - a.best);
       return json({
         players: players.slice(0, 10).map((p) => ({
@@ -174,8 +176,9 @@ export default async (req: Request) => {
     }
 
     if (route === "score") {
-      const { mode, token, replayId } = body as { mode?: unknown; token?: unknown; replayId?: unknown };
+      const { mode, token, replayId, variant } = body as { mode?: unknown; token?: unknown; replayId?: unknown; variant?: unknown };
       let { time } = body as { time?: unknown };
+      let pre = variant === "barrage" ? "barrage/" : "";
       if (mode === "human") {
         // the time comes from the server's replay of the game, not from the browser
         if (typeof replayId !== "string" || !REPLAY_ID.test(replayId)) return json({ error: "bad score" }, 400);
@@ -184,18 +187,19 @@ export default async (req: Request) => {
         if (!(await checkToken(token))) return json({ error: "Please log in again" }, 401);
         await replays.setJSON(replayId, { ...r, scored: true, username: r.username ?? await checkToken(token) });
         time = r.time;
+        pre = r.replay.mode === "barrage" ? "barrage/" : ""; // the board is the one the replay was played on
       }
       if (typeof time !== "number" || !(time > 0) || time > MAX_TIME + 0.01) return json({ error: "bad score" }, 400);
       if (mode === "ai") {
-        const ai = ((await scores.get("ai", { type: "json" })) as AiStats | null) ?? { best: 0, games: 0, total: 0 };
+        const ai = ((await scores.get(pre + "ai", { type: "json" })) as AiStats | null) ?? { best: 0, games: 0, total: 0 };
         const top = [...(ai.top ?? []), { time, date: new Date().toISOString() }]
           .sort((x, y) => y.time - x.time).slice(0, 3); // the AI's 3 best runs
-        await scores.setJSON("ai", { best: Math.max(ai.best, time), games: ai.games + 1, total: ai.total + time, top });
+        await scores.setJSON(pre + "ai", { best: Math.max(ai.best, time), games: ai.games + 1, total: ai.total + time, top });
         return json({ ok: true });
       }
       const username = await checkToken(token);
       if (!username) return json({ error: "Please log in again" }, 401);
-      const key = `player/${username.toLowerCase()}`;
+      const key = `${pre}player/${username.toLowerCase()}`;
       const prev = (await scores.get(key, { type: "json" })) as PlayerScore | null;
       const next: PlayerScore = {
         username,

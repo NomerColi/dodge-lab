@@ -95,6 +95,10 @@ Lessons worth keeping:
   profile window and a unique user ID per account (`DL-` + 8 characters, `GET /api/profile?user=` or
   `?id=`; old accounts get one on first login or lookup), and a training-stage picker for Watch the AI
   (`web/public/stages/`, written by `export_stages.py`; only the Final stage posts AI scores).
+- Barrage mode (2026-11-14, Cho): a menu switch Classic / Barrage. Barrage = cooldowns x0.4 (2.5x the shots),
+  damage x0.5 (`Config.cd_scale` / `dmg_scale`, `BARRAGE` in `web/src/replay.ts`). Replays carry `mode: "barrage"`;
+  its own leaderboard (Blobs keys `barrage/player/...`, `barrage/ai`). Classic is unchanged. 30 eval games:
+  SmartDodger 54.4 s, website AI (trained on Classic) 46.3 s. `bc.py --include-barrage` uses those replays.
 - Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
   1000 / 370 / 200. Custom games are saved for training but never go on the leaderboard.
 

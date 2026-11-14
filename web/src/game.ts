@@ -77,6 +77,8 @@ export const Config = {
   ahPerLevel: 12.5, // +12.5 ability haste per level after the first...
   ahMax: 100.0, // ...up to 100 AH (cooldowns halved) at level 9
   ahFixed: -1, // web custom games only: a fixed ability haste instead (-1 = grows with level)
+  cdScale: 1.0, // Barrage mode: cooldowns are multiplied by this (0.4 = 2.5x as many shots)...
+  dmgScale: 1.0, // ...and damage by this
   startLevel: 1, // training curriculum only (the web game always starts at level 1)
   levelInterval: 12.0,
   minDuration: 0.1,
@@ -233,7 +235,7 @@ export class Game {
   }
 
   private cooldownOf(kind: number): number {
-    return skillCooldown(kind, this.level()) / this.haste();
+    return skillCooldown(kind, this.level()) / this.haste() * this.cfg.cdScale;
   }
 
   private rangeOf(kind: number): number {
@@ -352,15 +354,16 @@ export class Game {
 
     let damage = 0;
     const lv = this.level();
+    const dmg = (kind: number) => skillDamage(kind, lv) * c.dmgScale;
     for (const s of this.skills) {
       if (s.kind === Q) {
         const step = c.qSpeed * dt;
         const halfLen = c.qLength / 2 + step / 2;
         const mx = s.x + (s.dx * step) / 2, my = s.y + (s.dy * step) / 2;
         if (circleHitsRect(ch.x, ch.y, mx, my, s.dx, s.dy, halfLen, c.qWidth / 2, r)) {
-          damage += skillDamage(Q, lv);
+          damage += dmg(Q);
           this.stats.hit[Q]++;
-          this.stats.dmg[Q] += skillDamage(Q, lv);
+          this.stats.dmg[Q] += dmg(Q);
           s.alive = false;
         }
         s.x += s.dx * step;
@@ -371,15 +374,15 @@ export class Game {
         s.timer -= dt;
         if (s.timer <= 1e-9) {
           if (Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) {
-            damage += skillDamage(XW, lv);
+            damage += dmg(XW);
             this.stats.hit[XW]++;
-            this.stats.dmg[XW] += skillDamage(XW, lv);
+            this.stats.dmg[XW] += dmg(XW);
           }
           s.alive = false;
         }
       } else {
         if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) {
-          const d = skillDamage(MW, lv) * (2.0 - ch.hp / c.maxHp);
+          const d = dmg(MW) * (2.0 - ch.hp / c.maxHp);
           damage += d;
           if (!s.touched) { s.touched = true; this.stats.hit[MW]++; }   // count each pool once
           this.stats.dmg[MW] += d;

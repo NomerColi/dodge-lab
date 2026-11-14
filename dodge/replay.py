@@ -41,6 +41,8 @@ def rules_for(replay):
     """Game settings of a replay: custom games from the website carry their own."""
     c = replay.get("custom")
     if not c:
+        if replay.get("mode") == "barrage":   # same numbers as BARRAGE in web/src/replay.ts
+            return dataclasses.replace(Config(), cd_scale=0.4, dmg_scale=0.5)
         return Config()
     return dataclasses.replace(Config(), max_hp=float(c["maxHp"]), move_speed=float(c["moveSpeed"]),
                                ah_fixed=float(c["ahFixed"]))

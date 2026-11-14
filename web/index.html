@@ -38,6 +38,9 @@
         <p class="muted" data-i18n="tagline"></p>
         <div class="lang small"><span class="muted" data-i18n="langLabel">Language</span>
           <button class="chip" data-lang="en">English</button><button class="chip" data-lang="ko">한국어</button></div>
+        <div class="lang small"><span class="muted" data-i18n="variantLabel">Mode</span>
+          <button class="chip" data-variant="classic" data-i18n="variantClassic">Classic</button><button class="chip" data-variant="barrage" data-i18n="variantBarrage">Barrage</button></div>
+        <p id="variant-note" class="muted small"></p>
         <div class="buttons">
           <button id="play-btn" data-i18n="play">Play</button>
           <button id="ai-btn" class="secondary" data-i18n="watchAi">Watch the AI</button>
@@ -85,7 +88,7 @@
           <span class="me-text"><b id="me-name"></b><span id="me-sub" class="muted small"></span></span>
           <span class="chev">›</span>
         </button>
-        <h2 data-i18n="leaderboard">Leaderboard</h2>
+        <h2 id="board-title">Leaderboard</h2>
         <h3 data-i18n="top10">Top 10 players</h3>
         <table id="players"></table>
         <h3 data-i18n="top3ai">Top 3 AI runs</h3>

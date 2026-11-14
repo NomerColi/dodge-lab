@@ -110,6 +110,8 @@ class Config:
     ah_per_level: float = 12.5       # +12.5 AH per level after the first...
     ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 9
     ah_fixed: float = -1.0           # website custom games: fixed ability haste (-1 = grows with level)
+    cd_scale: float = 1.0            # Barrage mode: cooldowns are multiplied by this (0.4 = 2.5x the shots)...
+    dmg_scale: float = 1.0           # ...and damage by this
     start_level: int = 1             # training curriculum: games can start at a later enemy level
     level_interval: float = 12.0     # enemies gain a level this often (tuned so a game lasts about a minute)
     # click limits (human-like)
@@ -246,7 +248,7 @@ class Game:
         return enemy_level(self.time + (c.start_level - 1) * c.level_interval, c.level_interval)
 
     def _cooldown(self, kind):
-        return skill_cooldown(kind, self.level()) / self.haste()
+        return skill_cooldown(kind, self.level()) / self.haste() * self.cfg.cd_scale
 
     def _range(self, kind):
         c = self.cfg
@@ -368,7 +370,7 @@ class Game:
                 half_len = c.q_length / 2 + step / 2
                 mx, my = s.x + s.dx * step / 2, s.y + s.dy * step / 2
                 if _circle_hits_rect(ch.x, ch.y, mx, my, s.dx, s.dy, half_len, c.q_width / 2, r):
-                    damage += skill_damage(Q, lv)
+                    damage += skill_damage(Q, lv) * c.dmg_scale
                     s.alive = False
                 s.x += s.dx * step
                 s.y += s.dy * step
@@ -379,12 +381,12 @@ class Game:
                 s.timer -= dt
                 if s.timer <= 1e-9:
                     if math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
-                        damage += skill_damage(XW, lv)
+                        damage += skill_damage(XW, lv) * c.dmg_scale
                     s.alive = False
             else:
                 if mw_ticks_now(s.timer, c) and math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
                     # +0% to +100% damage based on missing health, like the real skill
-                    damage += skill_damage(MW, lv) * (2.0 - ch.hp / c.max_hp)
+                    damage += skill_damage(MW, lv) * c.dmg_scale * (2.0 - ch.hp / c.max_hp)
                 s.timer -= dt
                 if s.timer <= 1e-9:
                     s.alive = False
