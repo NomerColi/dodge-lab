@@ -240,6 +240,17 @@ const castAnim = enemyMeshes.map((m, k) => {
   m.getObjectByName("model")!.add(orb);
   return { orb, wasCasting: false, firedAt: -1e9 };
 });
+// running: moving parts from the models (legs, wheels, arms; see tools/blender/enemies.py),
+// a stride phase driven by the distance walked, and the direction the bot faces
+const run = enemyMeshes.map(() => ({
+  parts: [] as THREE.Object3D[], phase: 0, last: null as THREE.Vector3 | null, angle: 0, speed: 0,
+}));
+let lastDrawAt = performance.now();
+const angleTo = (from: number, to: number, maxStep: number) => {
+  let d = to - from;
+  d = Math.atan2(Math.sin(d), Math.cos(d)); // shortest way around
+  return from + Math.max(-maxStep, Math.min(maxStep, d));
+};
 // low-poly Laser bot, Mortar bot and Plasma bot made in Blender (tools/blender/enemies.py); the
 // cylinders above stay until the models load, or if they fail to load
 ["laser_bot", "mortar_bot", "plasma_bot"].forEach((file, k) => {
@@ -247,6 +258,7 @@ const castAnim = enemyMeshes.map((m, k) => {
     gltf.scene.scale.setScalar(140); // the models are ~1.5 units tall and face +x
     const m = enemyMeshes[k];
     m.getObjectByName("model")!.add(gltf.scene);
+    gltf.scene.traverse((o) => { if (/^(leg|wheel|arm)_/.test(o.name)) run[k].parts.push(o); });
     m.getObjectByName("body")!.visible = m.getObjectByName("head")!.visible = false;
     m.getObjectByName("tag")!.position.y = 250;
   }, undefined, (err) => console.warn(`${file} model failed to load`, err));
@@ -824,6 +836,8 @@ function draw(alpha: number) {
     for (const eye of robotEyes) eye.scale.y = lid;
 
     const now = performance.now();
+    const dtFrame = Math.min((now - lastDrawAt) / 1000, 0.1);
+    lastDrawAt = now;
     updateEffects(now);
     const alive = new Set<number>();
     for (const s of game.skills) {
@@ -882,12 +896,31 @@ function draw(alpha: number) {
       // no aim line: as in a real MOBA, players read the Laser bot's aim from which way it
       // turns while casting, not from a path drawn on the ground
       turn.visible = false;
-      // enemies face the robot, or where they aim while casting
-      const [fx, fy] = casting ? [e.aimX - e.x, e.aimY - e.y] : [ch.x - e.x, ch.y - e.y];
-      if (fx || fy) m.getObjectByName("model")!.rotation.y = -Math.atan2(fy, fx);
+      // enemies face the way they run, and turn to where they aim while casting
+      const rs = run[e.kind];
+      const frameDt = Math.max(dtFrame, 1e-3);
+      const moved = rs.last ? Math.hypot(m.position.x - rs.last.x, m.position.z - rs.last.z) : 0;
+      const heading = moved > 0.01 ? Math.atan2(m.position.z - rs.last!.z, m.position.x - rs.last!.x) : null;
+      rs.last = (rs.last ?? new THREE.Vector3()).copy(m.position);
+      rs.speed += (Math.min(moved / frameDt, 600) - rs.speed) * Math.min(1, frameDt * 10); // smoothed
+      const amp = Math.min(rs.speed / Config.enemySpeed, 1);
+      if (casting) rs.angle = angleTo(rs.angle, Math.atan2(e.aimY - e.y, e.aimX - e.x), frameDt * 25);
+      else if (heading !== null && amp > 0.2) rs.angle = angleTo(rs.angle, heading, frameDt * 10);
+      m.getObjectByName("model")!.rotation.y = -rs.angle;
+      rs.phase += moved / 85 * Math.PI; // one step per ~85 units
+      for (const part of rs.parts) {
+        const side = /_l/.test(part.name) ? 1 : -1;
+        if (part.name.startsWith("leg")) part.rotation.z = side * Math.sin(rs.phase) * 0.55 * amp;
+        else if (part.name.startsWith("arm")) part.rotation.z = side * Math.sin(rs.phase * 0.6) * 0.45 * amp;
+        else part.rotation.z -= moved / 10.5; // wheels roll (radius ~10.5 in game units)
+      }
       // the Laser bot steps along, the Plasma bot floats
       const model = m.getObjectByName("model")!;
-      let y = e.kind === Q ? Math.abs(Math.sin(now / 110)) * 6 : e.kind === MW ? 8 + Math.sin(now / 380) * 8 : 0;
+      // body motion while running: the walker bobs with each step and leans in, the tracked
+      // bot rumbles, the drone floats and tilts forward
+      let y = e.kind === Q ? Math.abs(Math.cos(rs.phase)) * 7 * amp
+        : e.kind === MW ? Math.abs(Math.sin(now / 35)) * 1.5 * amp : 8 + Math.sin(now / 380) * 8;
+      const runLean = e.kind === Q ? -0.08 * amp : e.kind === MW ? -0.02 * amp : -0.18 * amp;
       // casting animation: k goes 0 -> 1 over the cast, r goes 1 -> 0 over the recoil after it
       const anim = castAnim[e.kind];
       if (anim.wasCasting && !casting) anim.firedAt = now;
@@ -901,7 +934,7 @@ function draw(alpha: number) {
       else if (e.kind === XW) { sy = 1 - 0.14 * k + 0.16 * r; sxz = 1 + 0.07 * k - 0.05 * r; lean = 0.12 * r; } // crouches, then pops
       else { y += 26 * k - 18 * r; sxz = 1 + 0.06 * k; sy = 1 + 0.06 * k - 0.08 * r; }  // rises charging, then dips
       model.position.y = y;
-      model.rotation.z = lean;
+      model.rotation.z = lean + runLean;
       model.scale.set(sxz, sy, sxz);
       if (casting) cast.scale.setScalar(1 + 0.3 * (1 - e.casting / Config.castTime));
       if (casting && e.kind === Q) {

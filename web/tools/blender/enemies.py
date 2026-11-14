@@ -15,6 +15,22 @@ import bpy
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
 parts = []
+# Moving parts (legs, wheels, arms) are exported as their own named objects, each with its
+# origin at its joint, so the game can swing or spin them: {name: (pivot, [objects])}
+moving = {}
+current = None   # name of the moving part being built, or None for the body
+
+
+def part(name, pivot):
+    """Start a moving part: the shapes added until body() belong to it and turn around `pivot`."""
+    global current
+    current = name
+    moving[name] = (pivot, [])
+
+
+def body():
+    global current
+    current = None
 
 
 def material(name, color, metal=0.1, rough=0.6, emit=None):
@@ -37,7 +53,7 @@ def srgb(h):
 
 def add(obj, mat):
     obj.data.materials.append(mat)
-    parts.append(obj)
+    (moving[current][1] if current else parts).append(obj)
     return obj
 
 
@@ -74,15 +90,18 @@ def rod(a, b, r, mat, verts=5):
 
 
 def start():
+    global current
     bpy.ops.wm.read_factory_settings(use_empty=True)
     parts.clear()
+    moving.clear()
+    current = None
 
 
-def finish(name):
+def join(objs, name, pivot=None):
     bpy.ops.object.select_all(action="DESELECT")
-    for o in parts:
+    for o in objs:
         o.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
+    bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     bpy.ops.object.join()
     obj = bpy.context.object
@@ -90,11 +109,22 @@ def finish(name):
     for poly in obj.data.polygons:
         poly.use_smooth = False
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+    if pivot:   # the part turns around its joint
+        bpy.context.scene.cursor.location = pivot
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    return obj
+
+
+def finish(name):
+    objs = [join(parts, name)] + [join(o, n, pv) for n, (pv, o) in moving.items()]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    tris = sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
     path = os.path.join(OUT, name.lower().replace(" ", "_") + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True,
                               export_apply=True)
-    print(f"{name}: {len(obj.data.vertices)} verts, {tris} tris -> {path}")
+    print(f"{name}: {len(objs)} objects ({', '.join(moving) or 'no moving parts'}), {tris} tris -> {path}")
 
 
 def steel():
@@ -110,12 +140,14 @@ def laser_bot():
     glow = material("glow", srgb(0xFFF1A8), 0.0, 0.3, emit=srgb(0xFFD34D))
     for s in (1, -1):                                                          # two walker legs
         hip, knee, ankle = (0, s * 0.17, 0.66), (-0.16, s * 0.22, 0.38), (0.02, s * 0.22, 0.10)
+        part("leg_l" if s > 0 else "leg_r", hip)
         ball(0.08, hip, dark, 1)                                               # hip joint
         rod(hip, knee, 0.05, body_m, 6)                                        # thigh
         ball(0.065, knee, gold, 1)                                             # knee
         rod(knee, ankle, 0.04, dark, 6)                                        # shin
         box((0.30, 0.13, 0.06), (0.06, s * 0.22, 0.04), dark)                  # foot
         box((0.10, 0.14, 0.03), (0.19, s * 0.22, 0.075), gold)                 # toe cap
+    body()
     cyl(0.12, 0.12, (0, 0, 0.64), dark, 8)                                     # hip joint
     ball(0.30, (0, 0, 0.92), body_m, 2, scale=(1.0, 1.0, 0.85))                # round body
     cyl(0.31, 0.06, (0, 0, 0.92), gold, 16)                                    # gold band
@@ -138,8 +170,11 @@ def mortar_bot():
     glow = material("glow", srgb(0xBFE0FF), 0.0, 0.2, emit=srgb(0x6AA8FF))
     for s in (1, -1):                                                          # two tracks
         box((0.70, 0.16, 0.20), (0, s * 0.30, 0.12), dark)
-        for x in (-0.25, 0, 0.25):
+        for j, x in enumerate((-0.25, 0, 0.25)):
+            part(f"wheel_{'l' if s > 0 else 'r'}{j}", (x, s * 0.30, 0.12))
             cyl(0.075, 0.18, (x, s * 0.30, 0.12), body_m, 8, rot=(math.pi / 2, 0, 0))
+            box((0.10, 0.19, 0.025), (x, s * 0.30, 0.12), dark)               # hub bar, shows the spin
+            body()
     box((0.62, 0.48, 0.30), (0, 0, 0.38), body_m)                              # hull
     box((0.64, 0.50, 0.05), (0, 0, 0.54), blue)                                # blue deck plate
     box((0.04, 0.30, 0.10), (0.32, 0, 0.40), dark)                             # front visor
@@ -172,9 +207,11 @@ def plasma_bot():
     cyl(0.13, 0.05, (-0.30, 0, 1.18), dark, 8)                                 # tank cap
     cyl(0.13, 0.05, (-0.30, 0, 0.78), dark, 8)                                 # tank base
     for s in (1, -1):                                                          # arm with a nozzle
+        part("arm_l" if s > 0 else "arm_r", (0.05, s * 0.30, 0.74))
         rod((0.05, s * 0.30, 0.74), (0.32, s * 0.40, 0.56), 0.04, dark, 6)
         cyl(0.06, 0.14, (0.38, s * 0.40, 0.54), purple, 8, rot=(0, math.pi / 2, 0), r2=0.035)
         cyl(0.03, 0.02, (0.455, s * 0.40, 0.54), glow, 8, rot=(0, math.pi / 2, 0))
+        body()
     cyl(0.012, 0.20, (0, 0, 1.15), dark, 5)                                    # antenna
     ball(0.035, (0, 0, 1.26), purple, 1)
     finish("Plasma bot")
