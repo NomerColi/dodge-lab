@@ -18,16 +18,19 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 - 2D simulation (x, y only), shown in 3D with a tilted MOBA-like camera (Three.js). Python
   (`dodge/game.py`) and TypeScript (`web/src/game.ts`) are line-by-line ports with the same seeded RNG
   (`rng.py` / `rng.ts`); `npm run parity` must stay exact after any rule change.
-- Player robot: 615 HP, move speed 370, hitbox radius 65. Ticks are 50 ms. A game ends at 0 HP or 120 s;
+- Player robot: 600 HP, move speed 360, hitbox radius 70. Ticks are 50 ms. A game ends at 0 HP or 120 s;
   score = survival time. Games are random (no fixed seeds, so players can't memorize them).
 - Camera follows the robot; there are no walls (an earlier walled map made the AI hug a wall).
 - Three enemy champions walk on an ellipse (780 x 400) around the robot at speed 400 (faster than the robot
   on purpose, so running away doesn't work), each with a visible 0.25 s cast:
   - Laser: straight skillshot, the most damage (moving rectangle, swept per tick).
-  - Mortar: delayed circle with a ground warning (kept easy: radius 160, 1.0 s).
+  - Mortar: delayed circle with a ground warning (radius 180, 1.0 s).
   - Plasma pool: zone with damage every 0.5 s, the least damage (more at low health).
-- Enemies gain a level every 12 s; skills rank up at levels 1/4/5/7/9 (MOBA-style values, AP 100),
-  and ability haste grows 12.5 per level up to 100 (cooldowns / (1 + AH/100)).
+- Enemies gain a level every 12 s (max 20); skills rank up at levels 1/3/5/7/9, and ability haste grows
+  10 per level up to 100 (cooldowns / (1 + AH/100)). On 2026-11-14 Cho had every wiki-derived value
+  changed to the game's own numbers (README "Game rules"), including speed 370 -> 360; SmartDodger now 62.2 s.
+  The website AI (trained on the old values) dropped from 66.7 to 59.5 s on them; old leaderboard
+  scores and replays were made under the old values.
 - Click = direction + duration (distance / speed), like a MOBA right-click. Hold to keep moving toward
   the cursor; S (or the Stop button on phones) stops.
 
@@ -100,7 +103,7 @@ Lessons worth keeping:
   its own leaderboard (Blobs keys `barrage/player/...`, `barrage/ai`). Classic is unchanged. 30 eval games:
   SmartDodger 54.4 s, website AI (trained on Classic) 46.3 s. `bc.py --include-barrage` uses those replays.
 - Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
-  1000 / 370 / 200. Custom games are saved for training but never go on the leaderboard.
+  1000 / 360 / 200. Custom games are saved for training but never go on the leaderboard.
 
 ## Imitation learning plan (Cho approved three stages)
 

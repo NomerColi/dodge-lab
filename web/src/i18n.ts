@@ -22,11 +22,11 @@ const en = {
   help: `<b>Controls</b><div class="keys"><div class="key"><kbd>Right-click</kbd></div><div>Move there (left-click works too)</div><div class="key"><kbd>Hold</kbd></div><div>Keep moving toward the cursor</div><div class="key"><kbd>S</kbd></div><div>Stop</div><div class="key"><kbd>M</kbd></div><div>Mute</div><div class="key"><kbd>Esc</kbd></div><div>Pause</div><div class="key"><kbd>Y</kbd> / <span class="kbd-ico">${icons.lock}</span></div><div>Unlock or lock the camera</div><div class="key"><kbd>Space</kbd></div><div>Center the camera (when unlocked)</div></div><p class="tip">A <b>white ring</b> means an enemy is casting. The Laser bot turns toward where it will fire.</p><p class="tip">The AI has human-like limits: at most 10 clicks per second and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).</p>`,
   touchHelp: `<b>Controls</b><div class="keys"><div class="key">Tap</div><div>Move there</div><div class="key">Hold</div><div>Keep moving toward your finger</div><div class="key"><kbd>Stop</kbd></div><div>Stop (bottom right)</div></div><p class="tip">A <b>white ring</b> means an enemy is casting. The Laser bot turns toward where it will fire. Turn your phone sideways for a bigger view.</p><p class="tip">The AI has human-like limits: at most 10 clicks per second and a ~0.2 s reaction delay.</p>`,
   stop: "Stop",
-  legendQ: "Laser · 138 dmg",
-  legendXW: "Mortar · 115 dmg",
-  legendMW: "Plasma pool · 19-38 every 0.5 s",
-  levelNote: `Enemies gain a level every 12 s. Their skills rank up at levels 4, 5, 7 and 9
-    (MOBA-style values), and they gain 12.5 ability haste per level up to 100 at level 9, so damage
+  legendQ: "Laser · 140 dmg",
+  legendXW: "Mortar · 110 dmg",
+  legendMW: "Plasma pool · 20-40 every 0.5 s",
+  levelNote: `Enemies gain a level every 12 s. Their skills rank up at levels 3, 5, 7 and 9,
+    and they gain 10 ability haste per level up to 100 at level 11, so damage
     goes up and cooldowns come down. Values above are at level 1.`,
   leaderboard: "Leaderboard",
   top10: "Top 10 players",
@@ -146,11 +146,11 @@ const ko: typeof en = {
   help: `<b>조작법</b><div class="keys"><div class="key"><kbd>우클릭</kbd></div><div>그곳으로 이동 (좌클릭도 가능)</div><div class="key"><kbd>누르고 있기</kbd></div><div>커서 쪽으로 계속 이동</div><div class="key"><kbd>S</kbd></div><div>정지</div><div class="key"><kbd>M</kbd></div><div>음소거</div><div class="key"><kbd>Esc</kbd></div><div>일시정지</div><div class="key"><kbd>Y</kbd> / <span class="kbd-ico">${icons.lock}</span></div><div>카메라 고정 해제 / 고정</div><div class="key"><kbd>스페이스</kbd></div><div>카메라를 로봇에 맞춤 (고정 해제 시)</div></div><p class="tip"><b>흰 고리</b>는 적이 스킬을 시전 중이라는 뜻입니다. 레이저 봇은 쏘기 직전에 겨냥하는 쪽으로 몸을 돌립니다.</p><p class="tip">AI도 사람과 비슷한 제한이 있습니다: 초당 최대 10번 클릭, 약 0.2초의 반응 지연 (다만 화면을 보는 대신 정확한 위치 값을 읽습니다).</p>`,
   touchHelp: `<b>조작법</b><div class="keys"><div class="key">탭</div><div>그곳으로 이동</div><div class="key">누르고 있기</div><div>손가락 쪽으로 계속 이동</div><div class="key"><kbd>정지</kbd></div><div>멈춤 (오른쪽 아래)</div></div><p class="tip"><b>흰 고리</b>는 적이 스킬을 시전 중이라는 뜻입니다. 레이저 봇은 쏘기 직전에 겨냥하는 쪽으로 몸을 돌립니다. 휴대폰을 가로로 돌리면 화면이 더 크게 보입니다.</p><p class="tip">AI도 사람과 비슷한 제한이 있습니다: 초당 최대 10번 클릭, 약 0.2초의 반응 지연.</p>`,
   stop: "정지",
-  legendQ: "레이저 · 피해량 138",
-  legendXW: "박격포 · 피해량 115",
-  legendMW: "플라즈마 웅덩이 · 0.5초마다 19-38",
-  levelNote: `적은 12초마다 레벨이 오릅니다. 스킬 레벨은 4, 5, 7, 9레벨에 오르고 (MOBA 스타일 수치),
-    레벨마다 스킬 가속이 12.5씩 올라 9레벨에 100이 됩니다. 그래서 피해량은 커지고 재사용 대기시간은 줄어듭니다.
+  legendQ: "레이저 · 피해량 140",
+  legendXW: "박격포 · 피해량 110",
+  legendMW: "플라즈마 웅덩이 · 0.5초마다 20-40",
+  levelNote: `적은 12초마다 레벨이 오릅니다. 스킬 레벨은 3, 5, 7, 9레벨에 오르고,
+    레벨마다 스킬 가속이 10씩 올라 11레벨에 100이 됩니다. 그래서 피해량은 커지고 재사용 대기시간은 줄어듭니다.
     위 수치는 1레벨 기준입니다.`,
   leaderboard: "순위표",
   top10: "플레이어 TOP 10",

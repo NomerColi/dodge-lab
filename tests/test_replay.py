@@ -45,6 +45,6 @@ def test_custom_rules_replay():
 
 def test_busy_practice_games_are_recognised():
     from bc import is_busy
-    assert is_busy({"custom": {"maxHp": 1000, "moveSpeed": 370, "ahFixed": 200}})
-    assert not is_busy({"custom": {"maxHp": 5000, "moveSpeed": 370, "ahFixed": 200}})
+    assert is_busy({"custom": {"maxHp": 1000, "moveSpeed": 360, "ahFixed": 200}})
+    assert not is_busy({"custom": {"maxHp": 5000, "moveSpeed": 360, "ahFixed": 200}})
     assert not is_busy({})

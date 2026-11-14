@@ -214,27 +214,26 @@ npm run test:api                   # accounts + leaderboard tests
 
 ## Game rules (game units)
 
-- The view is 1800 x 1000 (about a MOBA default camera) and follows the champion, like a locked
-  camera, so there are no walls. The champion (the robot) has radius 65, speed 370 and 615 HP.
-  Skill damage uses each skill's formula at its current rank with one shared AP value, AP = 100.
-- Enemies level up every 12 s (up to 18) and gain 12.5 ability haste per level, up to 100 at
-  level 9 (96 s). Cooldowns are divided by 1 + AH / 100, so they are halved from level 9 on.
-  The hand-coded dodger lasts 44 s on average (50 games), and no game reaches the 120 s cap. Each enemy maxes its skill first, so it reaches rank 1/2/3/4/5 at
-  level 1/4/5/7/9. Damage and cooldowns follow MOBA-style values per rank, and the Laser bot's AD grows by
-  3.75 per level with a MOBA-style stat growth formula. The web game shows the level on each enemy,
-  the current ranks, damage and cooldowns in the HUD, and a banner on every level-up.
+The numbers are this game's own (changed on 2026-11-14 so none of them copy a real MOBA's skill
+values); they were tuned so the game is about as hard as before (SmartDodger 62.2 s vs 66.5 s, website AI 59.5 s vs 66.7 s).
+
+- The view is 1800 x 1000 and follows the champion, like a locked camera, so there are no walls.
+  The champion (the robot) has radius 70, speed 360 and 600 HP.
+- Enemies level up every 12 s (up to 20) and gain 10 ability haste per level, up to 100 at
+  level 11 (120 s). Cooldowns are divided by 1 + AH / 100. Each enemy's skill reaches rank
+  1/2/3/4/5 at level 1/3/5/7/9. The web game shows the level on each enemy, the current ranks,
+  damage and cooldowns in the HUD, and a banner on every level-up.
 - Three enemies, the Laser bot, the Mortar bot and the Plasma bot, walk around near the edge of the screen at speed 400 (the Laser bot
-  stays to the left or right, at long range). They are faster than the robot (370) on purpose: at 330,
+  stays to the left or right, at long range). They are faster than the robot (360) on purpose: at 330,
   just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
-  comes out of its caster. Cooldowns by rank: Laser 5.5/5.25/5/4.75/4.5 s, Mortar 14/13/12/11/10 s,
-  Plasma pool 12 s at every rank.
-- Laser (MOBA-style values): a 120-wide rectangle flying at 2000 units/s for 1200 units.
-  Damage 20/45/70/95/120 + AD x 1.3 + AP x 0.4 (138 at level 1).
-- Mortar (range 1000): circle of radius 160 that lands 1.0 s after it appears (easier than the
-  real 275 / ~0.78 s). Damage 50/85/120/155/190 + AP x 0.65 (115 at level 1).
-- Plasma pool (range 900, MOBA-style values): a circle of radius 280 for 5 s that deals damage when it
-  lands and every 0.5 s after: 9/15.5/22/28.5/35 + AP x 0.1 per tick (19 at level 1), up to
-  double at low health.
+  comes out of its caster. Cooldowns by rank: Laser 6/5.5/5/4.5/4 s, Mortar 13/12/11/10/10 s,
+  Plasma pool 11 s at every rank.
+- Laser: a 100 x 100 rectangle flying at 2100 units/s for 1200 units.
+  Damage 140/160/180/200/220 by rank, plus 5 per enemy level after the first.
+- Mortar (range 1000): circle of radius 180 that lands 1.0 s after it appears. Damage 110/140/170/200/230.
+- Plasma pool (range 900): a circle of radius 300 for 5 s that deals damage when it lands and every
+  0.5 s after: 20/25/30/35/40 per tick, up to double at low health.
+- Barrage mode (menu switch): cooldowns x0.4 and damage x0.5; its own leaderboard.
 - Games end at 0 HP or 120 s.
 
 ## Human-like constraints

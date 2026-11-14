@@ -50,7 +50,7 @@ def test_poison_damage_over_time():
     g = Game(1)
     g.enemies = []
     ch = g.champ
-    g.skills.append(Skill(MW, ch.x, ch.y, radius=275, timer=5.0))
+    g.skills.append(Skill(MW, ch.x, ch.y, radius=g.cfg.mw_radius, timer=g.cfg.mw_duration))
     total = sum(g.step() for _ in range(40))      # 2 seconds inside: ticks at 0, 0.5, 1.0, 1.5 s
     assert 4 * g.cfg.mw_tick_damage < total < 4 * 1.1 * g.cfg.mw_tick_damage   # grows a little with missing health
 
@@ -101,11 +101,11 @@ def test_enemy_casts_from_itself():
     assert q.kind == Q and q.dx > 0.9             # flies from the Laser bot toward the champion
 
 
-def test_enemy_levels_follow_wiki_ranks():
+def test_enemy_levels_and_ranks():
     from dodge.game import enemy_level, skill_rank, skill_damage, skill_cooldown, Q, XW, MW
-    assert [skill_rank(lv) for lv in (1, 3, 4, 5, 6, 7, 9, 18)] == [1, 1, 2, 3, 3, 4, 5, 5]
-    assert enemy_level(0.0, 12.0) == 1 and enemy_level(12.0, 12.0) == 2 and enemy_level(1e4, 12.0) == 18
-    assert skill_damage(Q, 1) == Config().q_damage            # level 1 matches the rank 1 formula
-    assert skill_damage(XW, 9) == 190 + 65 and skill_cooldown(XW, 9) == 10
-    assert skill_damage(MW, 9) == 35 + 10 and skill_cooldown(MW, 9) == 12
-    assert skill_cooldown(Q, 9) == 4.5 and skill_damage(Q, 9) > skill_damage(Q, 8)   # AD keeps growing
+    assert [skill_rank(lv) for lv in (1, 2, 3, 4, 5, 6, 7, 9, 20)] == [1, 1, 2, 2, 3, 3, 4, 5, 5]
+    assert enemy_level(0.0, 12.0) == 1 and enemy_level(12.0, 12.0) == 2 and enemy_level(1e4, 12.0) == 20
+    assert skill_damage(Q, 1) == Config().q_damage            # level 1 matches the rank 1 values
+    assert skill_damage(XW, 9) == 230 and skill_cooldown(XW, 9) == 10
+    assert skill_damage(MW, 9) == 40 and skill_cooldown(MW, 9) == 11
+    assert skill_cooldown(Q, 9) == 4.0 and skill_damage(Q, 10) == 220 + 45   # +5 per level

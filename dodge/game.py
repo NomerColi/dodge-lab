@@ -17,47 +17,37 @@ from dataclasses import dataclass, field
 from .rng import Rng
 
 
-# Ability power shared by all three casters. Skill damage uses each skill's
-# formula at its current rank (see the level-up system below).
-AP = 100.0
-
-# Enemy level-up (MOBA-style values, ranks 1-5). Every enemy maxes the skill it
-# casts first, so the skill reaches rank 1/2/3/4/5 at champion level 1/4/5/7/9.
-RANK_LEVELS = (1, 4, 5, 7, 9)
-MAX_LEVEL = 18
-Q_BASE = (20.0, 45.0, 70.0, 95.0, 120.0)        # Laser: + AD x 1.3 + AP x 0.4
-Q_COOLDOWNS = (5.5, 5.25, 5.0, 4.75, 4.5)
-ARCHER_AD = (60.0, 3.75)                        # base AD and growth per level
-XW_BASE = (50.0, 85.0, 120.0, 155.0, 190.0)     # Mortar: + AP x 0.65
-XW_COOLDOWNS = (14.0, 13.0, 12.0, 11.0, 10.0)
-MW_BASE = (9.0, 15.5, 22.0, 28.5, 35.0)         # Plasma pool per tick: + AP x 0.1
-MW_COOLDOWNS = (12.0, 12.0, 12.0, 12.0, 12.0)   # flat at every rank
+# Enemy level-up: every enemy upgrades the skill it casts, reaching skill rank
+# 1/2/3/4/5 at enemy level 1/3/5/7/9. The numbers are this game's own round values.
+RANK_LEVELS = (1, 3, 5, 7, 9)
+MAX_LEVEL = 20
+Q_DAMAGE = (140.0, 160.0, 180.0, 200.0, 220.0)  # Laser, plus Q_PER_LEVEL for each enemy level after 1
+Q_PER_LEVEL = 5.0
+Q_COOLDOWNS = (6.0, 5.5, 5.0, 4.5, 4.0)
+XW_DAMAGE = (110.0, 140.0, 170.0, 200.0, 230.0)  # Mortar
+XW_COOLDOWNS = (13.0, 12.0, 11.0, 10.0, 10.0)
+MW_DAMAGE = (20.0, 25.0, 30.0, 35.0, 40.0)       # Plasma pool, per tick
+MW_COOLDOWNS = (11.0, 11.0, 11.0, 11.0, 11.0)   # the same at every rank
 
 
 def enemy_level(t, interval):
-    """Champion level of every enemy after t seconds (one level per `interval`)."""
+    """Level of every enemy after t seconds (one level per `interval`)."""
     return min(1 + int(t / interval + 1e-9), MAX_LEVEL)
 
 
 def skill_rank(level):
-    """Rank (1-5) of the maxed-first skill at this champion level."""
+    """Rank (1-5) of an enemy's skill at this enemy level."""
     return sum(1 for lv in RANK_LEVELS if level >= lv)
-
-
-def stat_at_level(base, growth, level):
-    """MOBA-style stat growth formula."""
-    n = level - 1
-    return base + growth * n * (0.7025 + 0.0175 * n)
 
 
 def skill_damage(kind, level):
     """Damage of one hit (one tick for Plasma pool, before the missing-health bonus)."""
     i = skill_rank(level) - 1
     if kind == 0:
-        return Q_BASE[i] + stat_at_level(*ARCHER_AD, level) * 1.3 + AP * 0.4
+        return Q_DAMAGE[i] + Q_PER_LEVEL * (level - 1)
     if kind == 1:
-        return XW_BASE[i] + AP * 0.65
-    return MW_BASE[i] + AP * 0.1
+        return XW_DAMAGE[i]
+    return MW_DAMAGE[i]
 
 
 def skill_cooldown(kind, level):
@@ -74,41 +64,41 @@ class Config:
     width: float = 1800.0
     height: float = 1000.0
     # champion
-    champ_radius: float = 65.0
-    move_speed: float = 370.0
-    max_hp: float = 615.0
+    champ_radius: float = 70.0
+    move_speed: float = 360.0
+    max_hp: float = 600.0
     # Laser: fast straight skillshot, highest damage
-    q_speed: float = 2000.0
-    q_width: float = 120.0
-    q_length: float = 120.0
-    q_range: float = 1200.0           # MOBA-style values: range 1200, width 120, speed 2000
-    q_damage: float = 20.0 + 60.0 * 1.3 + AP * 0.4   # rank 1 / level 1 (later ranks: skill_damage)
-    q_cooldown: float = 5.5          # rank 1 cooldowns (seconds), shortened over time by `haste`
+    q_speed: float = 2100.0
+    q_width: float = 100.0
+    q_length: float = 100.0
+    q_range: float = 1200.0
+    q_damage: float = 140.0          # rank 1 / level 1 (later ranks: skill_damage)
+    q_cooldown: float = 6.0          # rank 1 cooldowns (seconds), shortened over time by `haste`
     # Mortar: delayed circle with a warning, middle damage
-    xw_radius: float = 160.0
+    xw_radius: float = 180.0
     xw_delay: float = 1.0            # from the warning circle appearing to the hit
-    xw_damage: float = 50.0 + AP * 0.65              # base + AP x 0.65
+    xw_damage: float = 110.0
     xw_range: float = 1000.0
-    xw_cooldown: float = 14.0
+    xw_cooldown: float = 13.0
     # Plasma pool: circle that deals damage over time, lowest damage
-    # (MOBA-style: radius 280, 5 s, damage on landing and every 0.5 s)
-    mw_radius: float = 280.0
+    # (radius 300, 5 s, damage on landing and every 0.5 s)
+    mw_radius: float = 300.0
     mw_duration: float = 5.0
     mw_tick: float = 0.5
-    mw_tick_damage: float = 9.0 + AP * 0.1            # per tick: base + AP x 0.1 (up to 2x at low health)
+    mw_tick_damage: float = 20.0     # per tick (up to 2x at low health)
     mw_min_offset: float = 200.0     # Plasma pool lands this far from the champion...
-    mw_max_offset: float = 650.0     # ...up to this far (sometimes on top of it)
+    mw_max_offset: float = 600.0     # ...up to this far (sometimes on top of it)
     mw_range: float = 900.0
-    mw_cooldown: float = 12.0
+    mw_cooldown: float = 11.0
     # enemy champions
-    cast_time: float = 0.25          # cast animation of every skill (MOBA-style)
+    cast_time: float = 0.25          # cast animation of every skill
     enemy_speed: float = 400.0
     enemy_ring_x: float = 780.0      # enemies stay on this ellipse around the champion,
     enemy_ring_y: float = 400.0      # just inside the edge of the 1800 x 1000 screen
     q_side_angle: float = 0.45       # Laser bot stays within this angle (rad) of straight left/right
     # difficulty: enemies gain ability haste with each level; cooldowns are divided by 1 + AH / 100
-    ah_per_level: float = 12.5       # +12.5 AH per level after the first...
-    ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 9
+    ah_per_level: float = 10.0       # +10 AH per level after the first...
+    ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 11
     ah_fixed: float = -1.0           # website custom games: fixed ability haste (-1 = grows with level)
     cd_scale: float = 1.0            # Barrage mode: cooldowns are multiplied by this (0.4 = 2.5x the shots)...
     dmg_scale: float = 1.0           # ...and damage by this
