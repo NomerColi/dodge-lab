@@ -119,7 +119,7 @@ scene.add(champ);
 const robot = new THREE.Group();
 champ.add(robot);
 new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
-  gltf.scene.scale.setScalar(155); // the model is ~1.35 units tall and faces +x
+  gltf.scene.scale.setScalar(125); // the model is ~1.35 units tall and faces +x
   robot.add(gltf.scene);
   body.visible = head.visible = false;
 }, undefined, (err) => console.warn("robot model failed to load", err));
