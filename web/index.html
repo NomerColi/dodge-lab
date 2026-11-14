@@ -3,7 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#0d1117" />
+    <meta name="theme-color" content="#17302b" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Dodge Lab</title>
@@ -15,7 +20,7 @@
 
       <div id="hud" class="hidden">
         <div class="hud-left">
-          <div class="hud-top"><span id="mode-label" data-i18n="you">You</span><span><button id="cam-btn" class="icon">🔒</button> <button id="mute-btn" class="icon" data-i18n-title="muteTitle">🔊</button></span></div>
+          <div class="hud-top"><span id="mode-label" data-i18n="you">You</span><span><button id="cam-btn" class="icon"></button> <button id="mute-btn" class="icon" data-i18n-title="muteTitle"></button></span></div>
           <div class="hp"><div id="hp-fill"></div><span id="hp-text">100</span></div>
         </div>
         <div class="hud-right">
@@ -29,7 +34,7 @@
       <button id="stop-btn" class="touch-only hidden" data-i18n="stop">Stop</button>
 
       <div id="menu" class="panel">
-        <h1 data-i18n="title">Dodge Lab</h1>
+        <div class="brand"><span id="logo"></span><h1 data-i18n="title">Dodge Lab</h1></div>
         <p class="muted" data-i18n="tagline"></p>
         <div class="lang small"><span class="muted" data-i18n="langLabel">Language</span>
           <button class="chip" data-lang="en">English</button><button class="chip" data-lang="ko">한국어</button></div>
@@ -78,7 +83,7 @@
         <button id="me-card" class="me-card" type="button">
           <span id="me-avatar" class="avatar">?</span>
           <span class="me-text"><b id="me-name"></b><span id="me-sub" class="muted small"></span></span>
-          <span class="muted">›</span>
+          <span class="chev">›</span>
         </button>
         <h2 data-i18n="leaderboard">Leaderboard</h2>
         <h3 data-i18n="top10">Top 10 players</h3>

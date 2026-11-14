@@ -8,6 +8,7 @@ import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from 
 import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 import { Recorder, rulesFor, type CustomRules } from "./replay";
+import { icons, LOGO } from "./icons";
 
 const W = Config.width, H = Config.height;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -17,10 +18,10 @@ const canvas = $<HTMLCanvasElement>("view");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0d1117);
+scene.background = new THREE.Color(0x1f2928);
 const camera = new THREE.PerspectiveCamera(40, 1, 10, 10000);
 
-scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x1a1f14, 1.1));
+scene.add(new THREE.HemisphereLight(0xe6fff7, 0x1c2624, 1.15));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(-600, 1500, 800);
 scene.add(sun);
@@ -28,66 +29,43 @@ scene.add(sun);
 // game (x, y) -> world (x, 0, z). The map is centered on the origin.
 const toWorld = (x: number, y: number, h = 0) => new THREE.Vector3(x - W / 2, h, y - H / 2);
 
-// no walls: the ground and its grass tiles move with the champion (the tiles snap
-// to their cell size so they look fixed to the world, which shows that you are moving)
-const CELL = 100;
+// no walls: the chamber floor moves with the champion, and its texture is shifted so the
+// floor panels look fixed to the world, which shows that you are moving.
+// The floor is drawn here: 200 x 200 panels with a seam, corner bolts and a faint 50-unit grid.
+const PANEL = 200;
+function floorTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#2c3836"; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = "rgba(255,255,255,0.035)"; g.lineWidth = 2;   // faint grid inside each panel
+  for (let k = 64; k < 256; k += 64) {
+    g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke();
+  }
+  g.strokeStyle = "#1c2523"; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256); // seam between panels
+  g.strokeStyle = "rgba(255,255,255,0.06)"; g.lineWidth = 2; g.strokeRect(5, 5, 246, 246);
+  g.fillStyle = "#3b4a47";                                       // corner bolts
+  for (const [x, y] of [[14, 14], [242, 14], [14, 242], [242, 242]]) { g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fill(); }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+const FLOOR_W = W * 4, FLOOR_H = H * 6;
+const floorTex = floorTexture();
+floorTex.repeat.set(FLOOR_W / PANEL, FLOOR_H / PANEL);
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(W * 4, H * 6),
-  new THREE.MeshStandardMaterial({ color: 0x2f4a2c, roughness: 1 }),
+  new THREE.PlaneGeometry(FLOOR_W, FLOOR_H),
+  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85, metalness: 0.05 }),
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
-const grid = new THREE.GridHelper(W * 4, (W * 4) / CELL, 0x3e5c39, 0x3e5c39);
-(grid.material as THREE.Material).opacity = 0.4;
-(grid.material as THREE.Material).transparent = true;
-grid.position.y = 0.5;
-scene.add(grid); // shown until the grass tiles load
-
-// low-poly grass tiles made in Blender (tools/blender/grass_tile.py): one 100 x 100
-// tile per grid cell around the camera, drawn as one instanced mesh. The tile's edges
-// match in any rotation, so the ground looks like one seamless field; each world cell
-// keeps its own rotation, so the grass stays put as you walk.
-const TILE_COLS = 40, TILE_ROWS = 34;
-let tiles: THREE.InstancedMesh | null = null;
-let tileCell = "";
-const cellHash = (i: number, j: number) => {
-  let h = (i * 374761393 + j * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return (h ^ (h >>> 16)) >>> 0;
-};
-function placeTiles(focus: THREE.Vector3) {
-  if (!tiles) return;
-  const ci = Math.round(focus.x / CELL), cj = Math.round(focus.z / CELL);
-  const key = `${ci},${cj}`;
-  if (key === tileCell) return;
-  tileCell = key;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const pos = new THREE.Vector3(), scale = new THREE.Vector3(CELL, CELL, CELL);
-  let n = 0;
-  for (let a = 0; a < TILE_COLS; a++) {
-    for (let b = 0; b < TILE_ROWS; b++) {
-      // more rows on the far side (-z), which the tilted camera sees more of
-      const i = ci + a - TILE_COLS / 2, j = cj + b - Math.round(TILE_ROWS * 0.6);
-      const h = cellHash(i, j);
-      q.setFromAxisAngle(up, (h % 4) * Math.PI / 2);
-      m.compose(pos.set(i * CELL, 0.3, j * CELL), q, scale); // just above the backdrop plane
-      tiles.setMatrixAt(n++, m);
-    }
-  }
-  tiles.instanceMatrix.needsUpdate = true;
+function placeFloor(focus: THREE.Vector3) {
+  ground.position.set(focus.x, 0, focus.z);
+  // the plane's u runs along +x and its v along -z (it is rotated flat)
+  floorTex.offset.set((focus.x - FLOOR_W / 2) / PANEL % 1, (-focus.z - FLOOR_H / 2) / PANEL % 1);
 }
-new GLTFLoader().load(`${import.meta.env.BASE_URL}models/grass_tile.glb`, (gltf) => {
-  let geo: THREE.BufferGeometry | null = null;
-  gltf.scene.traverse((o) => { if (!geo && (o as THREE.Mesh).isMesh) geo = (o as THREE.Mesh).geometry; });
-  if (!geo) return;
-  tiles = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.9, flatShading: true, side: THREE.DoubleSide,
-  }), TILE_COLS * TILE_ROWS);
-  tiles.frustumCulled = false; // the instances spread far beyond the tile's own bounds
-  scene.add(tiles);
-  grid.visible = false;
-  placeTiles(camFocus);
-}, undefined, (err) => console.warn("grass tile failed to load", err));
 const camOffset = new THREE.Vector3();
 // camera lock (on by default): when off, the camera stays put and only centers on
 // the champion while Space is held, like a MOBA's unlocked camera
@@ -125,13 +103,13 @@ resize();
 // champion: body + head + hitbox ring on the ground
 const champ = new THREE.Group();
 const body = new THREE.Mesh(new THREE.CylinderGeometry(34, 42, 110, 20),
-  new THREE.MeshStandardMaterial({ color: 0x3fb6ff, roughness: 0.5 }));
+  new THREE.MeshStandardMaterial({ color: 0x3ddbb1, roughness: 0.5 }));
 body.position.y = 55;
 const head = new THREE.Mesh(new THREE.SphereGeometry(30, 20, 14),
   new THREE.MeshStandardMaterial({ color: 0xd8f1ff, roughness: 0.4 }));
 head.position.y = 135;
 const hitbox = new THREE.Mesh(new THREE.RingGeometry(Config.champRadius - 5, Config.champRadius, 40),
-  new THREE.MeshBasicMaterial({ color: 0x3fb6ff, transparent: true, opacity: 0.8 }));
+  new THREE.MeshBasicMaterial({ color: 0x3ddbb1, transparent: true, opacity: 0.9 }));
 hitbox.rotation.x = -Math.PI / 2;
 hitbox.position.y = 2;
 champ.add(body, head, hitbox);
@@ -148,7 +126,7 @@ new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
 
 // move-target marker
 const marker = new THREE.Mesh(new THREE.RingGeometry(14, 22, 24),
-  new THREE.MeshBasicMaterial({ color: 0x7dff9b, transparent: true, opacity: 0.9 }));
+  new THREE.MeshBasicMaterial({ color: 0x3ddbb1, transparent: true, opacity: 0.9 }));
 marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
 scene.add(marker);
@@ -171,14 +149,14 @@ function nameTag(kind: number, color: number) {
     const name = dict().names[kind];
     const ctx = c.getContext("2d")!;
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = "rgba(0,0,0,0.75)";
+    ctx.fillStyle = "#eef5f2";
     ctx.beginPath(); ctx.arc(32, 32, 28, 0, 2 * Math.PI); ctx.fill();
-    ctx.strokeStyle = "#e8c66a"; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = "#ffe9a8";
-    ctx.font = "bold 30px system-ui, sans-serif";
+    ctx.strokeStyle = "#3ddbb1"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = "#17302b";
+    ctx.font = "800 30px Archivo, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(String(level), 32, 43);
-    ctx.font = "bold 36px system-ui, sans-serif";
+    ctx.font = "800 36px Archivo, system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.lineWidth = 6;
     ctx.strokeStyle = "rgba(0,0,0,0.7)";
@@ -336,11 +314,16 @@ const aiBtn = $<HTMLButtonElement>("ai-btn");
 const customAiBtn = $<HTMLButtonElement>("custom-ai");
 const aiStatus = $("ai-status");
 applyStatic();
+$("logo").innerHTML = LOGO;
+// the name tags use the web font: draw them again once it has loaded
+document.fonts?.ready.then(() => { for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(shownLevel || 1); });
 // average survival of each stage over the 50 test games (written by export_stages.py)
 let stageStats: Record<string, number> = {};
 function drawStages() {
-  $("stages").innerHTML = STAGES.map((x) =>
-    `<button type="button" class="chip${x.id === stage ? " active" : ""}" data-stage="${x.id}">${dict().stageNames[x.id]}</button>`).join("");
+  // a track from untrained to final: stages up to the chosen one are filled in mint
+  const at = STAGES.findIndex((x) => x.id === stage);
+  $("stages").innerHTML = `<i class="fill" style="width:${(at / (STAGES.length - 1)) * 75}%"></i>` + STAGES.map((x, i) =>
+    `<button type="button" class="${i === at ? "active" : i < at ? "done" : ""}" data-stage="${x.id}" aria-pressed="${i === at}">${dict().stageNames[x.id]}</button>`).join("");
   const avg = stageStats[stage];
   $("stage-note").textContent = dict().stageNotes[stage] + (avg ? " " + t("stageAvg", { avg: avg.toFixed(1) }) : "");
 }
@@ -578,7 +561,7 @@ function toggleCamLock() {
 }
 function showCamLock() {
   const b = $("cam-btn");
-  b.textContent = camLocked ? "🔒" : "🔓";
+  b.innerHTML = camLocked ? icons.lock : icons.unlock;
   b.title = camLocked ? t("camLocked") : t("camUnlocked");
 }
 showCamLock();
@@ -602,9 +585,9 @@ $("cam-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleCamLo
 
 function toggleMute() {
   sfx.setMuted(!sfx.isMuted());
-  $("mute-btn").textContent = sfx.isMuted() ? "🔇" : "🔊";
+  $("mute-btn").innerHTML = sfx.isMuted() ? icons.muted : icons.sound;
 }
-$("mute-btn").textContent = sfx.isMuted() ? "🔇" : "🔊";
+$("mute-btn").innerHTML = sfx.isMuted() ? icons.muted : icons.sound;
 $("mute-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMute(); (e.currentTarget as HTMLElement).blur(); });
 
 function finish() {
@@ -685,9 +668,7 @@ function draw(alpha: number) {
       const p = screenToGame(mouse);
       if (p) { marker.position.copy(toWorld(p.x, p.y, 2)); marker.visible = true; }
     }
-    ground.position.set(camFocus.x, 0, camFocus.z);
-    grid.position.set(Math.round(camFocus.x / CELL) * CELL, 0.5, Math.round(camFocus.z / CELL) * CELL);
-    placeTiles(camFocus);
+    placeFloor(camFocus);
     if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
     // small hop while walking
     robot.position.y = ch.moveLeft > 0 && running ? Math.abs(Math.sin(performance.now() / 70)) * 7 : 0;
@@ -746,7 +727,9 @@ function draw(alpha: number) {
     }
 
     const hp = Math.max(ch.hp, 0);
-    $("hp-fill").style.width = `${(hp / game.cfg.maxHp) * 100}%`;
+    const frac = hp / game.cfg.maxHp;
+    $("hp-fill").style.width = `${frac * 100}%`;
+    $("hp-fill").className = frac < 0.25 ? "critical" : frac < 0.5 ? "low" : "";
     $("hp-text").textContent = hp.toFixed(0);
     $("time").textContent = game.time.toFixed(1);
     updateLevels(game);
@@ -812,15 +795,15 @@ async function renderScores() {
       row(i + 1, `${escapeHtml(p.username)} <span class="muted small">${t("games", { n: p.games })}</span>`, p.best, p.username === me ? "me" : "", escapeHtml(p.username)),
     ).join("") || empty(t("noPlayers"));
     $("ai-runs").innerHTML = b.ai.top.map((r, i) =>
-      row(i + 1, `🤖 AI <span class="muted small">${new Date(r.date).toLocaleDateString()}</span>`, r.time),
+      row(i + 1, `${icons.ai}AI <span class="muted small">${new Date(r.date).toLocaleDateString()}</span>`, r.time),
     ).join("") || empty(t("aiNotPlayed"));
   } catch {
     // offline: show this device's own runs
     const local = loadScores();
     const runs = (m: Mode, n: number) => local.filter((s) => s.mode === m).slice(0, n);
     $("players").innerHTML = empty(t("offline")) +
-      (runs("human", 10).map((s, i) => row(i + 1, t("youRow"), s.time)).join("") || empty(t("noGames")));
-    $("ai-runs").innerHTML = runs("ai", 3).map((s, i) => row(i + 1, "🤖 AI", s.time)).join("") || empty(t("noAiGames"));
+      (runs("human", 10).map((s, i) => row(i + 1, icons.you + t("youRow"), s.time)).join("") || empty(t("noGames")));
+    $("ai-runs").innerHTML = runs("ai", 3).map((s, i) => row(i + 1, `${icons.ai}AI`, s.time)).join("") || empty(t("noAiGames"));
   }
 }
 

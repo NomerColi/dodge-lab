@@ -1,15 +1,17 @@
 // English / Korean text. Static text in index.html uses data-i18n (text),
 // data-i18n-html (markup), data-i18n-ph (placeholder) and data-i18n-title attributes.
 
+import { icons } from "./icons";
+
 export type Lang = "en" | "ko";
 
 const en = {
   title: "Dodge Lab",
-  tagline: "Dodge Arrow, Meteor and Poison pool. Survive as long as you can.",
+  tagline: "Three enemies, three skills, one robot. Survive as long as you can, then watch a trained AI take the same test.",
   langLabel: "Language",
   play: "Play",
   watchAi: "Watch the AI",
-  help: `<b>Controls</b><div class="keys"><div class="key"><kbd>Right-click</kbd></div><div>Move there (left-click works too)</div><div class="key"><kbd>Hold</kbd></div><div>Keep moving toward the cursor</div><div class="key"><kbd>S</kbd></div><div>Stop</div><div class="key"><kbd>M</kbd></div><div>Mute</div><div class="key"><kbd>Y</kbd> / 🔒</div><div>Unlock or lock the camera</div><div class="key"><kbd>Space</kbd></div><div>Center the camera (when unlocked)</div></div><p class="tip">A <b>white ring</b> means an enemy is casting. The Archer shows where its Arrow will fly.</p><p class="tip">The AI has human-like limits: at most 10 clicks per second and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).</p>`,
+  help: `<b>Controls</b><div class="keys"><div class="key"><kbd>Right-click</kbd></div><div>Move there (left-click works too)</div><div class="key"><kbd>Hold</kbd></div><div>Keep moving toward the cursor</div><div class="key"><kbd>S</kbd></div><div>Stop</div><div class="key"><kbd>M</kbd></div><div>Mute</div><div class="key"><kbd>Y</kbd> / <span class="kbd-ico">${icons.lock}</span></div><div>Unlock or lock the camera</div><div class="key"><kbd>Space</kbd></div><div>Center the camera (when unlocked)</div></div><p class="tip">A <b>white ring</b> means an enemy is casting. The Archer shows where its Arrow will fly.</p><p class="tip">The AI has human-like limits: at most 10 clicks per second and a ~0.2 s reaction delay (but it reads exact positions instead of watching the screen).</p>`,
   touchHelp: `<b>Controls</b><div class="keys"><div class="key">Tap</div><div>Move there</div><div class="key">Hold</div><div>Keep moving toward your finger</div><div class="key"><kbd>Stop</kbd></div><div>Stop (bottom right)</div></div><p class="tip">A <b>white ring</b> means an enemy is casting. The Archer shows where its Arrow will fly. Turn your phone sideways for a bigger view.</p><p class="tip">The AI has human-like limits: at most 10 clicks per second and a ~0.2 s reaction delay.</p>`,
   stop: "Stop",
   legendQ: "Arrow · 138 dmg",
@@ -71,7 +73,7 @@ const en = {
   noPlayers: "No players yet. Be the first!",
   aiNotPlayed: "The AI hasn't played yet",
   offline: "Online leaderboard unavailable, showing this device.",
-  youRow: "🧑 You",
+  youRow: "You",
   noGames: "No games yet",
   noAiGames: "No AI games yet",
   hitsTitle: "What hit you",
@@ -114,11 +116,11 @@ const en = {
 
 const ko: typeof en = {
   title: "Dodge Lab",
-  tagline: "화살, 운석, 독 웅덩이를 피하세요. 최대한 오래 살아남으세요.",
+  tagline: "적 셋, 스킬 셋, 로봇 하나. 최대한 오래 살아남고, 같은 시험을 치르는 학습된 AI와 비교해 보세요.",
   langLabel: "언어",
   play: "플레이",
   watchAi: "AI 플레이 보기",
-  help: `<b>조작법</b><div class="keys"><div class="key"><kbd>우클릭</kbd></div><div>그곳으로 이동 (좌클릭도 가능)</div><div class="key"><kbd>누르고 있기</kbd></div><div>커서 쪽으로 계속 이동</div><div class="key"><kbd>S</kbd></div><div>정지</div><div class="key"><kbd>M</kbd></div><div>음소거</div><div class="key"><kbd>Y</kbd> / 🔒</div><div>카메라 고정 해제 / 고정</div><div class="key"><kbd>스페이스</kbd></div><div>카메라를 로봇에 맞춤 (고정 해제 시)</div></div><p class="tip"><b>흰 고리</b>는 적이 스킬을 시전 중이라는 뜻입니다. 궁수는 화살이 날아갈 방향을 보여 줍니다.</p><p class="tip">AI도 사람과 비슷한 제한이 있습니다: 초당 최대 10번 클릭, 약 0.2초의 반응 지연 (다만 화면을 보는 대신 정확한 위치 값을 읽습니다).</p>`,
+  help: `<b>조작법</b><div class="keys"><div class="key"><kbd>우클릭</kbd></div><div>그곳으로 이동 (좌클릭도 가능)</div><div class="key"><kbd>누르고 있기</kbd></div><div>커서 쪽으로 계속 이동</div><div class="key"><kbd>S</kbd></div><div>정지</div><div class="key"><kbd>M</kbd></div><div>음소거</div><div class="key"><kbd>Y</kbd> / <span class="kbd-ico">${icons.lock}</span></div><div>카메라 고정 해제 / 고정</div><div class="key"><kbd>스페이스</kbd></div><div>카메라를 로봇에 맞춤 (고정 해제 시)</div></div><p class="tip"><b>흰 고리</b>는 적이 스킬을 시전 중이라는 뜻입니다. 궁수는 화살이 날아갈 방향을 보여 줍니다.</p><p class="tip">AI도 사람과 비슷한 제한이 있습니다: 초당 최대 10번 클릭, 약 0.2초의 반응 지연 (다만 화면을 보는 대신 정확한 위치 값을 읽습니다).</p>`,
   touchHelp: `<b>조작법</b><div class="keys"><div class="key">탭</div><div>그곳으로 이동</div><div class="key">누르고 있기</div><div>손가락 쪽으로 계속 이동</div><div class="key"><kbd>정지</kbd></div><div>멈춤 (오른쪽 아래)</div></div><p class="tip"><b>흰 고리</b>는 적이 스킬을 시전 중이라는 뜻입니다. 궁수는 화살이 날아갈 방향을 보여 줍니다. 휴대폰을 가로로 돌리면 화면이 더 크게 보입니다.</p><p class="tip">AI도 사람과 비슷한 제한이 있습니다: 초당 최대 10번 클릭, 약 0.2초의 반응 지연.</p>`,
   stop: "정지",
   legendQ: "화살 · 피해량 138",
@@ -180,7 +182,7 @@ const ko: typeof en = {
   noPlayers: "아직 플레이어가 없습니다. 첫 번째가 되어 보세요!",
   aiNotPlayed: "AI가 아직 플레이하지 않았습니다",
   offline: "온라인 순위표를 불러올 수 없어 이 기기의 기록을 보여 줍니다.",
-  youRow: "🧑 나",
+  youRow: "나",
   noGames: "아직 기록이 없습니다",
   noAiGames: "아직 AI 기록이 없습니다",
   hitsTitle: "무엇에 맞았나",
