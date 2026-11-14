@@ -103,16 +103,19 @@ def steel():
 
 
 def laser_bot():
-    """Tripod turret: three legs, a round body and a long gold laser barrel."""
+    """Walker: two backward-bent legs, a round body and a long gold laser barrel."""
     start()
     body_m, dark, lens = steel()
     gold = material("gold", srgb(0xF2B632), 0.1, 0.4)
     glow = material("glow", srgb(0xFFF1A8), 0.0, 0.3, emit=srgb(0xFFD34D))
-    for k in range(3):                                                         # tripod legs
-        a = k * 2 * math.pi / 3 + math.pi / 3
-        foot = (0.42 * math.cos(a), 0.42 * math.sin(a), 0.03)
-        rod((0, 0, 0.62), foot, 0.04, dark, 6)
-        ball(0.06, foot, gold, 1)
+    for s in (1, -1):                                                          # two walker legs
+        hip, knee, ankle = (0, s * 0.17, 0.66), (-0.16, s * 0.22, 0.38), (0.02, s * 0.22, 0.10)
+        ball(0.08, hip, dark, 1)                                               # hip joint
+        rod(hip, knee, 0.05, body_m, 6)                                        # thigh
+        ball(0.065, knee, gold, 1)                                             # knee
+        rod(knee, ankle, 0.04, dark, 6)                                        # shin
+        box((0.30, 0.13, 0.06), (0.06, s * 0.22, 0.04), dark)                  # foot
+        box((0.10, 0.14, 0.03), (0.19, s * 0.22, 0.075), gold)                 # toe cap
     cyl(0.12, 0.12, (0, 0, 0.64), dark, 8)                                     # hip joint
     ball(0.30, (0, 0, 0.92), body_m, 2, scale=(1.0, 1.0, 0.85))                # round body
     cyl(0.31, 0.06, (0, 0, 0.92), gold, 16)                                    # gold band

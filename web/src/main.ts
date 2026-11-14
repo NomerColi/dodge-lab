@@ -226,49 +226,162 @@ const enemyMeshes = ENEMY_NAMES.map((_name, k) => {
   }, undefined, (err) => console.warn(`${file} model failed to load`, err));
 });
 
-// one mesh group per skill, reused by id
+// one mesh group per skill, reused by id. The looks are display only: each ground shape
+// is still exactly the hitbox the game uses.
 const skillMeshes = new Map<number, THREE.Object3D>();
+const glowMat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({
+  color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+
+// a soft gradient, used for the laser's trail (fades along x)
+const trailTex = (() => {
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 8;
+  const ctx = c.getContext("2d")!;
+  const grad = ctx.createLinearGradient(0, 0, 128, 0);
+  grad.addColorStop(0, "rgba(255,190,60,0)");
+  grad.addColorStop(1, "rgba(255,225,130,1)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 8);
+  return new THREE.CanvasTexture(c);
+})();
+
+// hexagon grid for the plasma field
+const hexTex = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(256, 256, 40, 256, 256, 256);
+  g.addColorStop(0, "rgba(200,140,255,0.55)");
+  g.addColorStop(0.8, "rgba(150,80,240,0.35)");
+  g.addColorStop(1, "rgba(150,80,240,0.0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(256, 256, 256, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(256, 256, 250, 0, Math.PI * 2); ctx.clip();
+  ctx.strokeStyle = "rgba(235,210,255,0.75)";
+  ctx.lineWidth = 3;
+  const r = 30, w = Math.sqrt(3) * r;
+  for (let row = -1; row < 13; row++) {
+    for (let col = -1; col < 12; col++) {
+      const cx = col * w + (row % 2 ? w / 2 : 0), cy = row * r * 1.5;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 6 + k * Math.PI / 3;
+        ctx.lineTo(cx + r * 0.86 * Math.cos(a), cy + r * 0.86 * Math.sin(a));
+      }
+      ctx.closePath(); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  return new THREE.CanvasTexture(c);
+})();
 
 function makeSkillMesh(s: Skill): THREE.Object3D {
   const g = new THREE.Group();
   if (s.kind === Q) {
-    // ground hitbox (the real rectangle) + a glowing bolt
+    // Laser: ground hitbox, a white-hot beam with a gold glow and a fading trail;
+    // before it flies, a charge-up glow at the muzzle
     const hb = new THREE.Mesh(new THREE.PlaneGeometry(Config.qLength, Config.qWidth),
-      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.25 }));
+      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.22, depthWrite: false }));
     hb.rotation.x = -Math.PI / 2;
     hb.position.y = 2;
-    const bolt = new THREE.Mesh(new THREE.BoxGeometry(Config.qLength, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfff1a8 }));
-    bolt.position.y = 60;
-    const windup = new THREE.Mesh(new THREE.SphereGeometry(40, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.85 }));
-    windup.position.y = 60;
-    windup.name = "windup";
     hb.name = "hb";
+    const bolt = new THREE.Group();
     bolt.name = "bolt";
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, Config.qLength, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, Config.qLength + 20, 14), glowMat(0xffc23d, 0.45));
+    core.rotation.z = glow.rotation.z = Math.PI / 2;
+    const trail = new THREE.Mesh(new THREE.PlaneGeometry(420, 34),
+      new THREE.MeshBasicMaterial({ map: trailTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    trail.rotation.x = -Math.PI / 2;
+    trail.position.x = -Config.qLength / 2 - 210;
+    bolt.add(core, glow, trail);
+    bolt.position.y = 70;
+    const windup = new THREE.Group();
+    windup.name = "windup";
+    windup.add(new THREE.Mesh(new THREE.SphereGeometry(22, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1a8 })),
+      new THREE.Mesh(new THREE.SphereGeometry(46, 16, 12), glowMat(0xffb020, 0.5)));
+    windup.position.y = 70;
     g.add(hb, bolt, windup);
     g.rotation.y = -Math.atan2(s.dy, s.dx);
   } else if (s.kind === XW) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(s.radius - 6, s.radius, 48),
-      new THREE.MeshBasicMaterial({ color: 0x6aa8ff, transparent: true, opacity: 0.9 }));
+    // Mortar: a target reticle on the ground and a shell falling onto it
+    const blue = 0x6aa8ff;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(s.radius - 6, s.radius, 64),
+      new THREE.MeshBasicMaterial({ color: blue, transparent: true, opacity: 0.9 }));
     const fill = new THREE.Mesh(new THREE.CircleGeometry(s.radius, 48),
-      new THREE.MeshBasicMaterial({ color: 0x6aa8ff, transparent: true, opacity: 0.15 }));
+      new THREE.MeshBasicMaterial({ color: blue, transparent: true, opacity: 0.15, depthWrite: false }));
     fill.name = "fill";
-    ring.rotation.x = fill.rotation.x = -Math.PI / 2;
-    ring.position.y = fill.position.y = 3;
-    g.add(ring, fill);
+    const reticle = new THREE.Group(); // four ticks and a small center ring that turn slowly
+    reticle.name = "reticle";
+    for (let k = 0; k < 4; k++) {
+      const tick = new THREE.Mesh(new THREE.PlaneGeometry(36, 8), new THREE.MeshBasicMaterial({ color: 0xdcebff, transparent: true, opacity: 0.9 }));
+      const a = k * Math.PI / 2;
+      tick.position.set(Math.cos(a) * (s.radius - 26), Math.sin(a) * (s.radius - 26), 0);
+      tick.rotation.z = a;
+      reticle.add(tick);
+    }
+    reticle.add(new THREE.Mesh(new THREE.RingGeometry(16, 22, 32), new THREE.MeshBasicMaterial({ color: 0xdcebff, transparent: true, opacity: 0.9 })));
+    for (const m of [ring, fill, reticle]) { m.rotation.x = -Math.PI / 2; m.position.y = 3; }
+    reticle.position.y = 4;
+    const shell = new THREE.Group();
+    shell.name = "shell";
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 46, 12), new THREE.MeshStandardMaterial({ color: 0x5a6670, roughness: 0.5 }));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(16, 30, 12), new THREE.MeshStandardMaterial({ color: 0x4f8ff0, roughness: 0.4 }));
+    nose.rotation.x = Math.PI; // points down
+    nose.position.y = -38;
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(12, 50, 10), glowMat(0x9fd0ff, 0.7));
+    flame.position.y = 46;
+    shell.add(body, nose, flame);
+    g.add(ring, fill, reticle, shell);
   } else {
-    const disk = new THREE.Mesh(new THREE.CircleGeometry(s.radius, 48),
-      new THREE.MeshBasicMaterial({ color: 0xb06cff, transparent: true, opacity: 0.35 }));
-    const ring = new THREE.Mesh(new THREE.RingGeometry(s.radius - 5, s.radius, 48),
-      new THREE.MeshBasicMaterial({ color: 0xd3a6ff, transparent: true, opacity: 0.8 }));
-    disk.rotation.x = ring.rotation.x = -Math.PI / 2;
-    disk.position.y = ring.position.y = 2.5;
-    disk.name = "disk";
-    g.add(disk, ring);
+    // Plasma pool: a glowing hex field with a bright edge and a pulse on each damage tick
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(s.radius, 64),
+      new THREE.MeshBasicMaterial({ map: hexTex, transparent: true, opacity: 0.35, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(s.radius - 6, s.radius, 64),
+      new THREE.MeshBasicMaterial({ color: 0xd3a6ff, transparent: true, opacity: 0.85 }));
+    const pulse = new THREE.Mesh(new THREE.RingGeometry(s.radius - 14, s.radius, 64), glowMat(0xc58cff, 0));
+    disk.rotation.x = ring.rotation.x = pulse.rotation.x = -Math.PI / 2;
+    disk.position.y = 2.5; ring.position.y = 3; pulse.position.y = 3.5;
+    disk.name = "disk"; pulse.name = "pulse";
+    const motes = new THREE.Group(); // little sparks rising from the field
+    motes.name = "motes";
+    for (let k = 0; k < 7; k++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(7, 8, 6), glowMat(0xe2c4ff, 0.8));
+      const a = k * 2.4, d = s.radius * (0.25 + 0.6 * ((k * 0.37) % 1));
+      m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
+      m.userData.phase = k / 7;
+      motes.add(m);
+    }
+    g.add(disk, ring, pulse, motes);
   }
   scene.add(g);
   return g;
+}
+
+// short effects that outlive their skill (the Mortar's blast)
+const effects: { mesh: THREE.Object3D; born: number; life: number; update: (k: number) => void }[] = [];
+function mortarBlast(at: THREE.Vector3, radius: number) {
+  const flash = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), glowMat(0xbfe0ff, 0.6));
+  const wave = new THREE.Mesh(new THREE.RingGeometry(radius * 0.93, radius, 64), glowMat(0x6aa8ff, 0.9));
+  flash.rotation.x = wave.rotation.x = -Math.PI / 2;
+  flash.position.y = 4; wave.position.y = 5;
+  const g = new THREE.Group();
+  g.add(flash, wave);
+  g.position.copy(at);
+  scene.add(g);
+  effects.push({ mesh: g, born: performance.now(), life: 380, update: (k) => {
+    (flash.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k) * (1 - k);
+    wave.scale.setScalar(1 + 0.6 * k);
+    (wave.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
+  } });
+}
+function updateEffects(now: number) {
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const e = effects[i];
+    const k = (now - e.born) / e.life;
+    if (k >= 1) { scene.remove(e.mesh); effects.splice(i, 1); } else e.update(k);
+  }
 }
 
 // ---------- game state ----------
@@ -679,6 +792,8 @@ function draw(alpha: number) {
     // small hop while walking
     robot.position.y = ch.moveLeft > 0 && running ? Math.abs(Math.sin(performance.now() / 70)) * 7 : 0;
 
+    const now = performance.now();
+    updateEffects(now);
     const alive = new Set<number>();
     for (const s of game.skills) {
       alive.add(s.id);
@@ -688,20 +803,39 @@ function draw(alpha: number) {
         const flying = s.timer <= 1e-9;
         const ahead = flying ? Config.qSpeed * Config.dt * alpha : 0;
         m.position.copy(toWorld(s.x + s.dx * ahead, s.y + s.dy * ahead));
-        m.getObjectByName("windup")!.visible = !flying;
+        const windup = m.getObjectByName("windup")!;
+        windup.visible = !flying;
+        if (!flying) windup.scale.setScalar(0.7 + 0.3 * Math.sin(now / 40));
         m.getObjectByName("bolt")!.visible = flying;
         m.getObjectByName("hb")!.visible = flying;
       } else {
         m.position.copy(toWorld(s.x, s.y));
         if (s.kind === XW) {
-          const k = 1 - s.timer / Config.xwDelay;
+          const k = Math.min(Math.max(1 - (s.timer - alpha * Config.dt) / Config.xwDelay, 0), 1);
           const fill = m.getObjectByName("fill") as THREE.Mesh;
           fill.scale.setScalar(Math.max(k, 0.02));
           (fill.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.35 * k;
+          m.getObjectByName("reticle")!.rotation.z = now / 900;
+          const shell = m.getObjectByName("shell")!;
+          shell.position.set(-260 * (1 - k), 40 + 1100 * (1 - k) * (1 - k), 0); // drops in steeply
+          shell.rotation.z = -0.25 * (1 - k);
         } else {
           const disk = m.getObjectByName("disk") as THREE.Mesh;
+          const landed = s.timer <= Config.mwDuration;
           // faint while it is being cast, then solid, fading in the last half of its time
-          (disk.material as THREE.MeshBasicMaterial).opacity = s.timer > Config.mwDuration ? 0.1 : 0.2 + 0.2 * Math.min(s.timer / Config.mwDuration * 2, 1);
+          (disk.material as THREE.MeshBasicMaterial).opacity = !landed ? 0.25 : 0.55 + 0.45 * Math.min(s.timer / Config.mwDuration * 2, 1);
+          disk.rotation.z = now / 4000;
+          const pulse = m.getObjectByName("pulse") as THREE.Mesh;
+          const since = landed ? ((Config.mwDuration - s.timer + alpha * Config.dt) / Config.mwTick) % 1 : 1;
+          pulse.scale.setScalar(0.55 + 0.45 * since);
+          (pulse.material as THREE.MeshBasicMaterial).opacity = landed ? 0.8 * (1 - since) : 0;
+          const motes = m.getObjectByName("motes")!;
+          motes.visible = landed;
+          for (const mote of motes.children) {
+            const t = (now / 1400 + mote.userData.phase) % 1;
+            mote.position.y = 10 + 140 * t;
+            ((mote as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - t);
+          }
         }
       }
     }
@@ -718,6 +852,9 @@ function draw(alpha: number) {
       // enemies face the robot, or where they aim while casting
       const [fx, fy] = casting ? [e.aimX - e.x, e.aimY - e.y] : [ch.x - e.x, ch.y - e.y];
       if (fx || fy) m.getObjectByName("model")!.rotation.y = -Math.atan2(fy, fx);
+      // the Laser bot steps along, the Plasma bot floats
+      m.getObjectByName("model")!.position.y = e.kind === Q ? Math.abs(Math.sin(now / 110)) * 6
+        : e.kind === MW ? 8 + Math.sin(now / 380) * 8 : 0;
       if (casting) cast.scale.setScalar(1 + 0.3 * (1 - e.casting / Config.castTime));
       if (casting && e.kind === Q) {
         const dx = e.aimX - e.x, dy = e.aimY - e.y;
@@ -729,7 +866,10 @@ function draw(alpha: number) {
       }
     });
     for (const [id, m] of skillMeshes) {
-      if (!alive.has(id)) { scene.remove(m); skillMeshes.delete(id); }
+      if (!alive.has(id)) {
+        if (m.getObjectByName("shell")) mortarBlast(m.position, Config.xwRadius);
+        scene.remove(m); skillMeshes.delete(id);
+      }
     }
 
     const hp = Math.max(ch.hp, 0);
