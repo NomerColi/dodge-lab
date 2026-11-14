@@ -577,7 +577,7 @@ function screenToGame(ev: { clientX: number; clientY: number }) {
 }
 
 function humanClick(target: { x: number; y: number }) {
-  if (!game || mode !== "human") return;
+  if (!game || mode !== "human" || !running || paused) return; // no moves after quitting or while paused
   const ch = game.champ;
   const dx = target.x - ch.x, dy = target.y - ch.y;
   const dist = Math.hypot(dx, dy);
@@ -1303,6 +1303,7 @@ function leaveGame() {
   running = false;
   document.body.classList.remove("paused");
   $("pause").classList.add("hidden");
+  marker.visible = false;
 }
 $("pause-btn").addEventListener("click", (e) => { e.stopPropagation(); pause(); (e.currentTarget as HTMLElement).blur(); });
 $("resume-btn").addEventListener("click", resume);
