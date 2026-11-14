@@ -308,3 +308,6 @@ body.paused #view { filter: blur(14px) brightness(0.55); }
 @media (pointer: coarse) {
   #settings .set-row.mouse-only { display: none; }
 }
+
+/* credit line at the bottom of the main menu */
+#menu .credit { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); text-align: center; }
