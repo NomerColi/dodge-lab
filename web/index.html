@@ -35,10 +35,9 @@
       <button id="stop-btn" class="touch-only hidden" data-i18n="stop">Stop</button>
 
       <div id="menu" class="panel">
-        <div class="brand"><span id="logo"></span><h1 data-i18n="title">Dodge Lab</h1></div>
+        <div class="brand"><span id="logo"></span><h1 data-i18n="title">Dodge Lab</h1>
+          <button id="settings-btn" class="icon settings-btn" type="button" data-i18n-title="settings"></button></div>
         <p class="muted" data-i18n="tagline"></p>
-        <div class="lang small"><span class="muted" data-i18n="langLabel">Language</span>
-          <button class="chip" data-lang="en">English</button><button class="chip" data-lang="ko">한국어</button></div>
         <div class="buttons">
           <button id="play-btn" data-i18n="play">Play</button>
           <button id="ai-btn" class="secondary" data-i18n="watchAi">Watch the AI</button>
@@ -125,7 +124,29 @@
           <button id="resume-btn" type="button" data-i18n="resume"></button>
           <button id="restart-btn" type="button" class="secondary" data-i18n="restart"></button>
           <button id="quit-btn" type="button" class="secondary" data-i18n="quit"></button>
+          <button id="pause-settings" type="button" class="secondary" data-i18n="settings"></button>
         </div>
+      </div>
+
+      <div id="settings" class="panel hidden" role="dialog" aria-labelledby="set-title">
+        <h1 id="set-title" data-i18n="settings"></h1>
+        <div class="set-row"><span data-i18n="setSound"></span>
+          <span class="seg" data-set="sound"><button class="chip" data-v="1" data-i18n="setOn"></button><button class="chip" data-v="0" data-i18n="setOff"></button></span></div>
+        <label class="slider set-vol"><span data-i18n="setVolume"></span> <b id="set-vol-val"></b>
+          <input id="set-vol" type="range" min="0" max="100" step="5" /></label>
+        <div class="set-row"><span data-i18n="setHit"></span>
+          <span class="seg" data-set="hit"><button class="chip" data-v="full" data-i18n="setFull"></button><button class="chip" data-v="subtle" data-i18n="setSubtle"></button><button class="chip" data-v="off" data-i18n="setOff"></button></span></div>
+        <p class="muted small set-note" data-i18n="setHitNote"></p>
+        <div class="set-row"><span data-i18n="setEdge"></span>
+          <span class="seg" data-set="edge"><button class="chip" data-v="1" data-i18n="setOn"></button><button class="chip" data-v="0" data-i18n="setOff"></button></span></div>
+        <p class="muted small set-note" data-i18n="setEdgeNote"></p>
+        <div class="set-row mouse-only"><span data-i18n="setCamera"></span>
+          <span class="seg" data-set="cam"><button class="chip" data-v="1" data-i18n="setCamLocked"></button><button class="chip" data-v="0" data-i18n="setCamFree"></button></span></div>
+        <div class="set-row"><span data-i18n="setTags"></span>
+          <span class="seg" data-set="tags"><button class="chip" data-v="1" data-i18n="setOn"></button><button class="chip" data-v="0" data-i18n="setOff"></button></span></div>
+        <div class="set-row"><span data-i18n="langLabel"></span>
+          <span class="seg"><button class="chip" data-lang="en">English</button><button class="chip" data-lang="ko">한국어</button></span></div>
+        <div class="buttons"><button id="set-close" type="button" data-i18n="close"></button></div>
       </div>
 
       <div id="profile" class="panel hidden">

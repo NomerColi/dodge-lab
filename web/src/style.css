@@ -288,3 +288,20 @@ body.paused #view { filter: blur(14px) brightness(0.55); }
 #hit-vignette.on { animation: hit-vignette 320ms ease-out; }
 @keyframes hit-vignette { from { opacity: 0.5; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #hit-vignette.on { animation-duration: 160ms; } }
+
+/* ---------- settings window ---------- */
+.brand .settings-btn { margin-left: auto; color: var(--muted); }
+.brand .settings-btn:hover { color: var(--ink); }
+#settings { position: fixed; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); margin: 0;
+  width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; z-index: 30;
+  background: var(--panel-solid); box-shadow: 0 0 0 100vmax rgba(8, 18, 16, 0.55), 0 18px 50px rgba(0, 0, 0, 0.4); }
+#settings h1 { margin: 0 0 6px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; font-weight: 600; }
+.set-row .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.set-note { margin: 4px 0 0; }
+.set-vol { margin-top: 10px; }
+.set-vol.off { opacity: 0.45; }
+
+@media (pointer: coarse) {
+  #settings .set-row.mouse-only { display: none; }
+}

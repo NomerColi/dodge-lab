@@ -6,7 +6,12 @@ let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let muted = false;
 let volume = 1;
-try { muted = localStorage.getItem("dodge-muted") === "1"; } catch { /* storage blocked */ }
+let userVolume = 0.8; // the Settings volume slider, 0-1
+try {
+  muted = localStorage.getItem("dodge-muted") === "1";
+  const v = localStorage.getItem("dodge-volume");
+  if (v !== null && !isNaN(+v)) userVolume = Math.min(Math.max(+v, 0), 1);
+} catch { /* storage blocked */ }
 
 function audio(): { ac: AudioContext; out: GainNode } | null {
   if (muted) return null;
@@ -19,7 +24,7 @@ function audio(): { ac: AudioContext; out: GainNode } | null {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   if (ctx.state === "suspended") void ctx.resume();
-  master!.gain.value = 0.5 * volume;
+  master!.gain.value = 0.5 * volume * userVolume / 0.8; // 80% on the slider = the original level
   return { ac: ctx, out: master! };
 }
 
@@ -28,6 +33,12 @@ export function setMuted(m: boolean) {
   muted = m;
   try { localStorage.setItem("dodge-muted", m ? "1" : "0"); } catch { /* storage blocked */ }
   if (m && ctx) void ctx.suspend();
+}
+export function getUserVolume() { return userVolume; }
+export function setUserVolume(v: number) {
+  userVolume = v;
+  try { localStorage.setItem("dodge-volume", String(v)); } catch { /* storage blocked */ }
+  if (master) master.gain.value = 0.5 * volume * userVolume / 0.8;
 }
 // quieter while watching the AI
 export function setVolume(v: number) { volume = v; }

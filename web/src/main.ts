@@ -129,10 +129,14 @@ const RING_COLOR = new THREE.Color(0x3ddbb1);
 const HIT_MS = 220;
 let hitAt = -1e9, hitStrength = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// player settings for these (Settings window): hit effects full / subtle / off, edge flash on / off
+const prefs = { hit: "full", edge: true, tags: true };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem("dodge-prefs") ?? "{}")); } catch { /* storage blocked */ }
 function onHit(damage: number) {
   hitAt = performance.now();
-  hitStrength = damage >= 40 ? 1 : 0.3; // plasma ticks get a lighter touch
-  if (damage >= 40) {
+  const scale = prefs.hit === "off" ? 0 : prefs.hit === "subtle" ? 0.45 : 1;
+  hitStrength = (damage >= 40 ? 1 : 0.3) * scale; // plasma ticks get a lighter touch
+  if (damage >= 40 && prefs.edge) {
     const v = $("hit-vignette");
     v.classList.remove("on"); void v.offsetWidth; v.classList.add("on");
   }
@@ -143,7 +147,7 @@ function drawHit(now: number) {
   const k = f * hitStrength;
   for (const { mat, base } of hitMats) mat.emissive.copy(base).lerp(HIT_COLOR, 0.6 * k);
   if (!hitMats.length) (body.material as THREE.MeshStandardMaterial).emissive.copy(HIT_COLOR).multiplyScalar(0.6 * k);
-  (hitbox.material as THREE.MeshBasicMaterial).color.copy(RING_COLOR).lerp(HIT_COLOR, f > 0 ? Math.min(1, 1.4 * f) : 0);
+  (hitbox.material as THREE.MeshBasicMaterial).color.copy(RING_COLOR).lerp(HIT_COLOR, hitStrength > 0 ? Math.min(1, 1.4 * f) : 0);
   robot.rotation.z = reduceMotion ? 0 : 0.12 * k;
 }
 new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
@@ -620,7 +624,8 @@ canvas.addEventListener("pointermove", (e) => {
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement) return; // typing a username or password
   if (e.key === "Escape") {
-    if (paused) resume();
+    if (!$("settings").classList.contains("hidden")) closeSettings();
+    else if (paused) resume();
     else if (running) pause();
     return;
   }
@@ -777,9 +782,56 @@ $("cam-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleCamLo
 function toggleMute() {
   sfx.setMuted(!sfx.isMuted());
   $("mute-btn").innerHTML = sfx.isMuted() ? icons.muted : icons.sound;
+  if (!$("settings").classList.contains("hidden")) drawSettings();
 }
 $("mute-btn").innerHTML = sfx.isMuted() ? icons.muted : icons.sound;
 $("mute-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMute(); (e.currentTarget as HTMLElement).blur(); });
+
+// ---------- settings window ----------
+function savePrefs() { try { localStorage.setItem("dodge-prefs", JSON.stringify(prefs)); } catch { /* storage blocked */ } }
+function showTags() { for (const m of enemyMeshes) m.getObjectByName("tag")!.visible = prefs.tags; }
+function drawSettings() {
+  const now: Record<string, string> = {
+    sound: sfx.isMuted() ? "0" : "1", hit: prefs.hit, edge: prefs.edge ? "1" : "0",
+    cam: camLocked ? "1" : "0", tags: prefs.tags ? "1" : "0",
+  };
+  document.querySelectorAll<HTMLElement>("#settings [data-set]").forEach((seg) =>
+    seg.querySelectorAll<HTMLElement>("button").forEach((b) => {
+      const on = b.dataset.v === now[seg.dataset.set!];
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    }));
+  const v = Math.round(sfx.getUserVolume() * 100);
+  ($("set-vol") as HTMLInputElement).value = String(v);
+  $("set-vol-val").textContent = v + "%";
+  $("set-vol").closest("label")!.classList.toggle("off", sfx.isMuted());
+}
+function openSettings() { drawSettings(); $("settings").classList.remove("hidden"); }
+const closeSettings = () => $("settings").classList.add("hidden");
+$("settings-btn").innerHTML = icons.gear;
+$("settings-btn").addEventListener("click", openSettings);
+$("pause-settings").addEventListener("click", openSettings);
+$("set-close").addEventListener("click", closeSettings);
+$("settings").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-set] button");
+  if (!b) return;
+  const key = b.closest<HTMLElement>("[data-set]")!.dataset.set!, v = b.dataset.v!;
+  if (key === "sound" && (v === "0") !== sfx.isMuted()) toggleMute();
+  if (key === "hit") prefs.hit = v;
+  if (key === "edge") prefs.edge = v === "1";
+  if (key === "cam" && (v === "1") !== camLocked) toggleCamLock();
+  if (key === "tags") { prefs.tags = v === "1"; showTags(); }
+  savePrefs();
+  drawSettings();
+  if (key === "hit" && v !== "off") onHit(70); // a preview of the effect behind the window
+  if (key === "sound" && v === "1") sfx.hit(70);
+});
+$("set-vol").addEventListener("input", (e) => {
+  sfx.setUserVolume(+(e.target as HTMLInputElement).value / 100);
+  drawSettings();
+});
+$("set-vol").addEventListener("change", () => sfx.hit(70)); // let them hear the new level
+showTags();
 
 function finish() {
   running = false;
