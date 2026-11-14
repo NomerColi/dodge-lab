@@ -6,6 +6,7 @@ import * as ort from "onnxruntime-web/wasm";
 import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage, skillCooldown, type Skill } from "./game";
 import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
 import * as sfx from "./sound";
+import * as music from "./music";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 import { Recorder, rulesFor, type CustomRules } from "./replay";
 import { renderSpecs } from "./specs";
@@ -680,6 +681,8 @@ function start(m: Mode, rules: CustomRules | null = custom) {
   $("board").classList.add("hidden");
   showModeLabel();
   sfx.setVolume(m === "ai" ? 0.6 : 1);
+  music.play("game");
+  music.setPaused(false);
   shownLevel = 0;
   $("levelup").classList.add("hidden");
 }
@@ -706,6 +709,7 @@ function updateLevels(g: Game) {
       toast.style.animation = "";
     }
     shownLevel = lv;
+    music.setIntensity(lv);
     const r = skillRank(lv);
     $("enemy-lv").textContent = String(lv);
     $("enemy-ah").textContent = g.abilityHaste().toFixed(1).replace(/\.0$/, "") + "%"; // "overclock" on screen (ability haste in code)
@@ -798,7 +802,15 @@ function toggleMute() {
   if (!$("settings").classList.contains("hidden")) drawSettings();
 }
 $("mute-btn").innerHTML = sfx.isMuted() ? icons.muted : icons.sound;
-$("mute-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMute(); (e.currentTarget as HTMLElement).blur(); });
+// the speaker button in the game silences everything (effects and music); Settings has each one separately
+$("mute-btn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const loud = !sfx.isMuted() || music.isEnabled();
+  if (loud === !sfx.isMuted()) toggleMute();
+  music.setEnabled(!loud);
+  if (!loud) music.unlock();
+  (e.currentTarget as HTMLElement).blur();
+});
 
 // ---------- settings window ----------
 function savePrefs() { try { localStorage.setItem("dodge-prefs", JSON.stringify(prefs)); } catch { /* storage blocked */ } }
@@ -806,7 +818,7 @@ function showTags() { for (const m of enemyMeshes) m.getObjectByName("tag")!.vis
 function drawSettings() {
   const now: Record<string, string> = {
     sound: sfx.isMuted() ? "0" : "1", hit: prefs.hit, edge: prefs.edge ? "1" : "0",
-    cam: camLocked ? "1" : "0", tags: prefs.tags ? "1" : "0",
+    cam: camLocked ? "1" : "0", tags: prefs.tags ? "1" : "0", music: music.isEnabled() ? "1" : "0",
   };
   document.querySelectorAll<HTMLElement>("#settings [data-set]").forEach((seg) =>
     seg.querySelectorAll<HTMLElement>("button").forEach((b) => {
@@ -818,6 +830,10 @@ function drawSettings() {
   ($("set-vol") as HTMLInputElement).value = String(v);
   $("set-vol-val").textContent = v + "%";
   $("set-vol").closest("label")!.classList.toggle("off", sfx.isMuted());
+  const mv = Math.round(music.getVolume() * 100);
+  ($("set-music-vol") as HTMLInputElement).value = String(mv);
+  $("set-music-vol-val").textContent = mv + "%";
+  $("set-music-vol").closest("label")!.classList.toggle("off", !music.isEnabled());
 }
 function openSettings() { drawSettings(); $("settings").classList.remove("hidden"); }
 const closeSettings = () => $("settings").classList.add("hidden");
@@ -834,6 +850,7 @@ $("settings").addEventListener("click", (e) => {
   if (key === "edge") prefs.edge = v === "1";
   if (key === "cam" && (v === "1") !== camLocked) toggleCamLock();
   if (key === "tags") { prefs.tags = v === "1"; showTags(); }
+  if (key === "music") { music.setEnabled(v === "1"); music.unlock(); }
   savePrefs();
   drawSettings();
   if (key === "hit" && v !== "off") onHit(70); // a preview of the effect behind the window
@@ -844,12 +861,20 @@ $("set-vol").addEventListener("input", (e) => {
   drawSettings();
 });
 $("set-vol").addEventListener("change", () => sfx.hit(70)); // let them hear the new level
+$("set-music-vol").addEventListener("input", (e) => {
+  music.setVolume(+(e.target as HTMLInputElement).value / 100);
+  drawSettings();
+});
+// music starts with the menu song, once the browser allows audio (the first click or key press)
+music.play("menu");
+for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, () => music.unlock(), { capture: true });
 showTags();
 
 function finish() {
   running = false;
   $("stop-btn").classList.add("hidden");
   sfx.gameOver();
+  music.play("menu");
   const g = game!;
   const time = g.time;
   if (custom) saveCustom(time);
@@ -1307,6 +1332,7 @@ function pause() {
   $("pause").classList.remove("hidden");
   $("pause").querySelector("p")!.textContent = touchScreen ? t("pausedNoteTouch") : t("pausedNote");
   (document.getElementById("resume-btn") as HTMLButtonElement).focus();
+  music.setPaused(true);
 }
 function resume() {
   if (!paused) return;
@@ -1316,6 +1342,7 @@ function resume() {
   accumulator = 0;
   lastFrame = performance.now();
   running = true;
+  music.setPaused(false);
 }
 function leaveGame() {
   paused = false;
@@ -1323,6 +1350,7 @@ function leaveGame() {
   document.body.classList.remove("paused");
   $("pause").classList.add("hidden");
   marker.visible = false;
+  music.setPaused(false);
 }
 $("pause-btn").addEventListener("click", (e) => { e.stopPropagation(); pause(); (e.currentTarget as HTMLElement).blur(); });
 $("resume-btn").addEventListener("click", resume);
@@ -1343,6 +1371,7 @@ $("menu-btn").addEventListener("click", () => {
   $("stop-btn").classList.add("hidden");
   $("menu").classList.remove("hidden");
   $("board").classList.remove("hidden");
+  music.play("menu");
   renderScores();
 });
 // robot spec sheet left of the menu
