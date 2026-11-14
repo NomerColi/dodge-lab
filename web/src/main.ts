@@ -1050,15 +1050,8 @@ function drawMeCard() {
   const me = account.name;
   paintAvatar($("me-avatar"), me);
   $("me-name").textContent = me ?? t("guest");
-  $("me-sub").textContent = me ? (account.id ? `ID ${account.id}` : "") : t("guestSub");
-  // someone who logged in before user IDs existed: fetch theirs once
-  if (me && !account.id) {
-    api("profile?user=" + encodeURIComponent(me)).then((p: Profile) => {
-      if (account.name !== me) return;
-      account.set(account.token, me, p.id);
-      $("me-sub").textContent = `ID ${p.id}`;
-    }).catch(() => {});
-  }
+  // the user ID is only shown in the profile window, not on the menu card
+  $("me-sub").textContent = me ? t("meSub") : t("guestSub");
 }
 
 async function openProfile(name: string | null) {
