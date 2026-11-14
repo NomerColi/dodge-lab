@@ -77,13 +77,13 @@ export function castCue(kind: number) {
   else tone("triangle", 180, 140, 0.15, 0.18);
 }
 
-// Arrow leaves the bow: magic zip and whoosh
+// Laser leaves the bow: magic zip and whoosh
 export function qShot() {
   tone("sawtooth", 900, 2400, 0.06, 0.12);
   noise("bandpass", 3000, 900, 1.2, 0.25, 0.3, 0.02);
 }
 
-// Meteor warning circle: rising hum until it lands
+// Mortar warning circle: rising hum until it lands
 export function meteorCharge(seconds: number) {
   const a = audio(); if (!a) return;
   const t0 = a.ac.currentTime;
@@ -100,19 +100,19 @@ export function meteorCharge(seconds: number) {
   o.stop(t0 + seconds + 0.05);
 }
 
-// Meteor lands: boom
+// Mortar lands: boom
 export function meteorBoom() {
   noise("lowpass", 1200, 90, 0.7, 0.6, 0.5);
   tone("sine", 90, 40, 0.5, 0.35);
 }
 
-// Poison pool lands: dark sizzle
+// Plasma pool lands: dark sizzle
 export function poisonLand() {
   noise("bandpass", 2600, 1200, 0.8, 0.25, 0.45, 0.03);
   tone("triangle", 110, 70, 0.2, 0.4);
 }
 
-// the robot takes damage: thud, louder for bigger hits; small Witch ticks are just a tick
+// the robot takes damage: thud, louder for bigger hits; small Plasma pool ticks are just a tick
 export function hit(damage: number) {
   if (damage < 60) {
     tone("sine", 320, 220, 0.12, 0.06);

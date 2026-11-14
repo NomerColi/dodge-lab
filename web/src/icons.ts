@@ -8,6 +8,7 @@ export const icons = {
   unlock: svg(`<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-1.9"/>`),
   sound: svg(`<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>`),
   muted: svg(`<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>`),
+  pause: svg(`<path d="M9 6v12M15 6v12" stroke-width="2.6"/>`),
   // the AI: a square robot head with an antenna
   ai: svg(`<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3.5" r="1"/><path d="M9.5 13h.01M14.5 13h.01" stroke-width="2.6"/>`, "ico"),
   // a person

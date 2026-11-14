@@ -20,7 +20,7 @@
 
       <div id="hud" class="hidden">
         <div class="hud-left">
-          <div class="hud-top"><span id="mode-label" data-i18n="you">You</span><span><button id="cam-btn" class="icon"></button> <button id="mute-btn" class="icon" data-i18n-title="muteTitle"></button></span></div>
+          <div class="hud-top"><span id="mode-label" data-i18n="you">You</span><span><button id="cam-btn" class="icon"></button> <button id="mute-btn" class="icon" data-i18n-title="muteTitle"></button> <button id="pause-btn" class="icon" data-i18n-title="pauseTitle"></button></span></div>
           <div class="hp"><div id="hp-fill"></div><span id="hp-text">100</span></div>
         </div>
         <div class="hud-right">
@@ -112,6 +112,16 @@
         <div class="buttons">
           <button id="again-btn" data-i18n="playAgain"></button>
           <button id="menu-btn" class="secondary" data-i18n="menu"></button>
+        </div>
+      </div>
+
+      <div id="pause" class="panel hidden">
+        <h1 data-i18n="paused">Paused</h1>
+        <p class="muted small" data-i18n="pausedNote"></p>
+        <div class="buttons">
+          <button id="resume-btn" type="button" data-i18n="resume"></button>
+          <button id="restart-btn" type="button" class="secondary" data-i18n="restart"></button>
+          <button id="quit-btn" type="button" class="secondary" data-i18n="quit"></button>
         </div>
       </div>
 

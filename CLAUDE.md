@@ -23,9 +23,9 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 - Camera follows the robot; there are no walls (an earlier walled map made the AI hug a wall).
 - Three enemy champions walk on an ellipse (780 x 400) around the robot at speed 400 (faster than the robot
   on purpose, so running away doesn't work), each with a visible 0.25 s cast:
-  - Arrow: straight skillshot, the most damage (moving rectangle, swept per tick).
-  - Meteor: delayed circle with a ground warning (kept easy: radius 160, 1.0 s).
-  - Poison pool: zone with damage every 0.5 s, the least damage (more at low health).
+  - Laser: straight skillshot, the most damage (moving rectangle, swept per tick).
+  - Mortar: delayed circle with a ground warning (kept easy: radius 160, 1.0 s).
+  - Plasma pool: zone with damage every 0.5 s, the least damage (more at low health).
 - Enemies gain a level every 12 s; skills rank up at levels 1/4/5/7/9 (MOBA-style values, AP 100),
   and ability haste grows 12.5 per level up to 100 (cooldowns / (1 + AH/100)).
 - Click = direction + duration (distance / speed), like a MOBA right-click. Hold to keep moving toward
@@ -38,7 +38,7 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 - Limits: random 200-250 ms reaction delay on everything it sees, at least 100 ms between clicks, a small
   reward cost per click, aim/duration noise. It knows its own current click.
 - Observation: own HP and move (the enemy level and rank were removed on 2026-11-13 at Cho's request;
-  slots 0-1 stay 0), the 3 enemies (position, casting, the Archer's aim
+  slots 0-1 stay 0), the 3 enemies (position, casting, the Laser bot's aim
   only), up to 16 skills (nearest first) with type, position, direction, radius, timer and for Q the
   along/sideways distance. Network: shared per-skill encoder + pooling (OpenAI Five style, `dodge/policy.py`).
 - Reward per tick: +0.01 alive, minus damage x 10/max_hp, minus 0.02 per click. gamma 0.98 (about a
@@ -78,14 +78,18 @@ Lessons worth keeping:
 
 - Vite + TypeScript + Three.js; the policy runs in the browser with onnxruntime-web
   (`web/public/policy.onnx` + `policy.json`, written by `export_onnx.py`; the menu shows the model name
-  and date). English/Korean, sound, camera lock, robot and seamless grass from Blender scripts in
-  `web/tools/blender/`, mobile support (tap/hold to move, portrait turns the camera 90 degrees).
+  and date). English/Korean, sound, camera lock, robots from Blender scripts in `web/tools/blender/`
+  (player `robot.py`, enemies `enemies.py`), a test-chamber floor drawn in `main.ts`, a pause menu (Esc;
+  the game is blurred while paused), mobile support (tap/hold to move, portrait turns the camera 90 degrees).
 - Netlify Functions + Blobs (`web/netlify/functions/api.mts`): accounts, leaderboard (top 10 players,
   top 3 AI runs), replays. Env vars on Netlify: `SESSION_SECRET`, `REPLAY_KEY` (never write their
   values anywhere).
 - Anti-cheat: every human game uploads its seed and accepted clicks; the server replays it and the
   replayed time is what the leaderboard uses (one use per replay).
-- Added 2026-11-13: enemy models (Archer, Mage, Witch from `web/tools/blender/enemies.py`), a "what hit you"
+- 2026-11-14 (Cho): "Lab" look with mint (#3ddbb1) as the brand color, Archivo at normal width, line icons
+  instead of emojis, a mint-ring favicon. Enemies are robots: Laser bot (Laser), Mortar bot (Mortar),
+  Plasma bot (Plasma pool), formerly Archer/Arrow, Mage/Meteor, Witch/Poison pool (rules unchanged).
+- Added 2026-11-13: enemy models (now the robots from `web/tools/blender/enemies.py`), a "what hit you"
   table on the result panel (`Game.stats`, display only), a profile card above the leaderboard with a
   profile window and a unique user ID per account (`DL-` + 8 characters, `GET /api/profile?user=` or
   `?id=`; old accounts get one on first login or lookup), and a training-stage picker for Watch the AI
@@ -124,4 +128,4 @@ Until enough player games exist, `bc.py --fake-scripted 200 --teacher smart` sta
 - A "shooter" model that controls the enemy casters, trained against the dodger in turns, so either side
   can be AI or human on the site (needs its own leaderboard).
 - LSTM policy (RecurrentPPO), image/CNN agent on a 64x64 top-down view, a public AI ladder.
-- Unanswered question to Cho: Poison pool often lands far from the robot; aim it at the robot instead? Not changed.
+- Unanswered question to Cho: Plasma pool often lands far from the robot; aim it at the robot instead? Not changed.

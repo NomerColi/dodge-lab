@@ -49,8 +49,8 @@ def encode_observation(snap, champ, can_click, cfg):
     obs[7] = min(champ.since_click, 0.5) / 0.5
     obs[8] = 1.0 if can_click else 0.0
 
-    # enemy champions (always Archer, Mage, Witch in that order): where they
-    # are, whether they are in their cast animation, and for the Archer which way it
+    # enemy champions (always Laser bot, Mortar bot, Plasma bot in that order): where they
+    # are, whether they are in their cast animation, and for the Laser bot which way it
     # is facing (the Q's direction). Ground-targeted Ws only show where they land
     # once the cast ends, same as in the web game.
     for kind, x, y, casting, ax, ay in snap["enemies"]:

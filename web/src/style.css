@@ -249,3 +249,11 @@ body.just-over #over, body.just-over #board { pointer-events: none; }
 .help .kbd-ico { display: inline-flex; vertical-align: -3px; width: 16px; height: 16px; color: var(--ink); }
 .help .kbd-ico svg { width: 16px; height: 16px; }
 #hud { align-items: flex-start; }
+
+/* pause: the game is blurred and dimmed behind the pause panel */
+body.paused #view { filter: blur(14px) brightness(0.55); }
+#pause { z-index: 20; width: min(420px, calc(100% - 32px)); }
+#pause-btn { pointer-events: auto; }
+@media (max-width: 700px), (max-height: 520px) {
+  #pause { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; width: calc(100% - 24px); }
+}

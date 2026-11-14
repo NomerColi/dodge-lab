@@ -30,7 +30,7 @@ export function encodeObservation(snap: Snapshot, game: Game, seesLevel = false)
   obs[7] = Math.min(ch.sinceClick, 0.5) / 0.5;
   obs[8] = game.canClick() ? 1 : 0;
 
-  // enemy champions (always Archer, Mage, Witch in that order)
+  // enemy champions (always Laser bot, Mortar bot, Plasma bot in that order)
   for (const [kind, x, y, casting, ax, ay] of snap.enemies) {
     const o = 9 + kind * ENEMY_DIM;
     obs[o] = (x - cx) / 1000;

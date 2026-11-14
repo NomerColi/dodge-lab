@@ -98,7 +98,7 @@ def test_enemy_casts_from_itself():
         g.step()
     assert len(g.skills) == 1                     # released after 0.25 s
     q = g.skills[0]
-    assert q.kind == Q and q.dx > 0.9             # flies from the Archer toward the champion
+    assert q.kind == Q and q.dx > 0.9             # flies from the Laser bot toward the champion
 
 
 def test_enemy_levels_follow_wiki_ranks():

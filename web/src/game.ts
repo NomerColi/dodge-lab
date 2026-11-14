@@ -30,7 +30,7 @@ export function statAtLevel(base: number, growth: number, level: number): number
   return base + growth * n * (0.7025 + 0.0175 * n);
 }
 
-// damage of one hit (one tick for Poison pool, before the missing-health bonus)
+// damage of one hit (one tick for Plasma pool, before the missing-health bonus)
 export function skillDamage(kind: number, level: number): number {
   const i = skillRank(level) - 1;
   if (kind === 0) return Q_BASE[i] + statAtLevel(ARCHER_AD[0], ARCHER_AD[1], level) * 1.3 + AP * 0.4;
@@ -88,9 +88,9 @@ export const Config = {
 export type GameConfig = typeof Config;
 
 export const Q = 0, XW = 1, MW = 2;
-export const ENEMY_NAMES = ["Archer", "Mage", "Witch"]; // enemy i casts skill kind i
+export const ENEMY_NAMES = ["Laser bot", "Mortar bot", "Plasma bot"]; // enemy i casts skill kind i
 
-// same as mw_ticks_now in dodge/game.py: a Poison pool deals a tick when it lands
+// same as mw_ticks_now in dodge/game.py: a Plasma pool deals a tick when it lands
 // and every 0.5 s after, while it lasts
 export function mwTicksNow(timer: number, cfg: typeof Config): boolean {
   if (timer > cfg.mwDuration + 1e-9 || timer <= 1e-9) return false;
@@ -109,7 +109,7 @@ export interface Skill {
   traveled: number;
   alive: boolean;
   id: number;
-  touched?: boolean; // Poison pool: has damaged the robot at least once
+  touched?: boolean; // Plasma pool: has damaged the robot at least once
 }
 
 export interface Enemy {
@@ -242,7 +242,7 @@ export class Game {
   }
 
   private clampAngle(e: Enemy) {
-    // the Archer pokes from long range, so it stays to the left or right of the champion
+    // the Laser bot pokes from long range, so it stays to the left or right of the champion
     if (e.kind !== Q) return;
     const side = Math.cos(e.angle) >= 0 ? 0 : Math.PI;
     const dev = Math.atan2(Math.sin(e.angle - side), Math.cos(e.angle - side));

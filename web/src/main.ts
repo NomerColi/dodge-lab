@@ -131,7 +131,7 @@ marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
 scene.add(marker);
 
-// enemy champions: body, name tag, and a glowing ring while casting. the Archer also
+// enemy champions: body, name tag, and a glowing ring while casting. the Laser bot also
 // shows the direction it is casting (in a MOBA you read it from the animation);
 // the Ws only show where they land once the cast ends.
 const ENEMY_COLORS = [0xffc94d, 0x6aa8ff, 0xb06cff];
@@ -214,11 +214,11 @@ const enemyMeshes = ENEMY_NAMES.map((_name, k) => {
   scene.add(g);
   return g;
 });
-// low-poly Archer, Mage and Witch made in Blender (tools/blender/enemies.py); the
+// low-poly Laser bot, Mortar bot and Plasma bot made in Blender (tools/blender/enemies.py); the
 // cylinders above stay until the models load, or if they fail to load
-["archer", "mage", "witch"].forEach((file, k) => {
+["laser_bot", "mortar_bot", "plasma_bot"].forEach((file, k) => {
   new GLTFLoader().load(`${import.meta.env.BASE_URL}models/${file}.glb`, (gltf) => {
-    gltf.scene.scale.setScalar(125); // the models are ~1.7 units tall and face +x
+    gltf.scene.scale.setScalar(140); // the models are ~1.5 units tall and face +x
     const m = enemyMeshes[k];
     m.getObjectByName("model")!.add(gltf.scene);
     m.getObjectByName("body")!.visible = m.getObjectByName("head")!.visible = false;
@@ -434,6 +434,12 @@ canvas.addEventListener("pointermove", (e) => {
 });
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement) return; // typing a username or password
+  if (e.key === "Escape") {
+    if (paused) resume();
+    else if (running) pause();
+    return;
+  }
+  if (paused) return;
   if (e.key.toLowerCase() === "m") toggleMute();
   if (e.key.toLowerCase() === "y") toggleCamLock();
   if (e.code === "Space") { spaceHeld = true; e.preventDefault(); }
@@ -966,6 +972,45 @@ function saveScore(m: Mode, time: number) {
     showAuth();
   }
 }
+
+// ---------- pause menu (Esc, or the pause button) ----------
+// While paused the game is hidden behind a blur, so a frozen screen can't be used to plan
+// a dodge (human times still go on the leaderboard). The game clock simply stops.
+let paused = false;
+function pause() {
+  if (!running || paused) return;
+  paused = true;
+  running = false;
+  holding = false;
+  activePointer = null;
+  document.body.classList.add("paused");
+  $("pause").classList.remove("hidden");
+  $("pause").querySelector("p")!.textContent = touchScreen ? t("pausedNoteTouch") : t("pausedNote");
+  (document.getElementById("resume-btn") as HTMLButtonElement).focus();
+}
+function resume() {
+  if (!paused) return;
+  paused = false;
+  document.body.classList.remove("paused");
+  $("pause").classList.add("hidden");
+  accumulator = 0;
+  lastFrame = performance.now();
+  running = true;
+}
+function leaveGame() {
+  paused = false;
+  running = false;
+  document.body.classList.remove("paused");
+  $("pause").classList.add("hidden");
+}
+$("pause-btn").addEventListener("click", (e) => { e.stopPropagation(); pause(); (e.currentTarget as HTMLElement).blur(); });
+$("resume-btn").addEventListener("click", resume);
+$("restart-btn").addEventListener("click", () => { leaveGame(); start(mode, custom); });
+// leaving mid-game: nothing is saved, the same as closing the tab
+$("quit-btn").addEventListener("click", () => { leaveGame(); $("menu-btn").click(); });
+// switching tabs or apps pauses a game in progress
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("pause-btn").innerHTML = icons.pause;
 
 $("play-btn").addEventListener("click", () => start("human", null));
 aiBtn.addEventListener("click", () => start("ai", null));

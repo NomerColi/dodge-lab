@@ -1,13 +1,13 @@
 """2D dodge game simulator (game units).
 
 Gameplay is 2D: every position is (x, y) on the ground. The champion is a
-circle, Arrow is a moving rectangle, and Meteor / Poison pool are circles.
+circle, Laser is a moving rectangle, and Mortar / Plasma pool are circles.
 The web game renders this in 3D, but uses the same rules.
 
 The champion is controlled by "clicks": a click sets a move direction and a
 move duration, like right-clicking a point in a MOBA (distance = speed * time).
 
-The skills come from three enemy champions (Archer, Mage, Witch) that walk
+The skills come from three enemy champions (Laser bot, Mortar bot, Plasma bot) that walk
 around near the edge of the screen. Each one has a 0.25 s cast animation that
 the player can see, then its skill comes out from the caster.
 """
@@ -25,12 +25,12 @@ AP = 100.0
 # casts first, so the skill reaches rank 1/2/3/4/5 at champion level 1/4/5/7/9.
 RANK_LEVELS = (1, 4, 5, 7, 9)
 MAX_LEVEL = 18
-Q_BASE = (20.0, 45.0, 70.0, 95.0, 120.0)        # Arrow: + AD x 1.3 + AP x 0.4
+Q_BASE = (20.0, 45.0, 70.0, 95.0, 120.0)        # Laser: + AD x 1.3 + AP x 0.4
 Q_COOLDOWNS = (5.5, 5.25, 5.0, 4.75, 4.5)
 ARCHER_AD = (60.0, 3.75)                        # base AD and growth per level
-XW_BASE = (50.0, 85.0, 120.0, 155.0, 190.0)     # Meteor: + AP x 0.65
+XW_BASE = (50.0, 85.0, 120.0, 155.0, 190.0)     # Mortar: + AP x 0.65
 XW_COOLDOWNS = (14.0, 13.0, 12.0, 11.0, 10.0)
-MW_BASE = (9.0, 15.5, 22.0, 28.5, 35.0)         # Poison pool per tick: + AP x 0.1
+MW_BASE = (9.0, 15.5, 22.0, 28.5, 35.0)         # Plasma pool per tick: + AP x 0.1
 MW_COOLDOWNS = (12.0, 12.0, 12.0, 12.0, 12.0)   # flat at every rank
 
 
@@ -51,7 +51,7 @@ def stat_at_level(base, growth, level):
 
 
 def skill_damage(kind, level):
-    """Damage of one hit (one tick for Poison pool, before the missing-health bonus)."""
+    """Damage of one hit (one tick for Plasma pool, before the missing-health bonus)."""
     i = skill_rank(level) - 1
     if kind == 0:
         return Q_BASE[i] + stat_at_level(*ARCHER_AD, level) * 1.3 + AP * 0.4
@@ -77,26 +77,26 @@ class Config:
     champ_radius: float = 65.0
     move_speed: float = 370.0
     max_hp: float = 615.0
-    # Arrow: fast straight skillshot, highest damage
+    # Laser: fast straight skillshot, highest damage
     q_speed: float = 2000.0
     q_width: float = 120.0
     q_length: float = 120.0
     q_range: float = 1200.0           # MOBA-style values: range 1200, width 120, speed 2000
     q_damage: float = 20.0 + 60.0 * 1.3 + AP * 0.4   # rank 1 / level 1 (later ranks: skill_damage)
     q_cooldown: float = 5.5          # rank 1 cooldowns (seconds), shortened over time by `haste`
-    # Meteor: delayed circle with a warning, middle damage
+    # Mortar: delayed circle with a warning, middle damage
     xw_radius: float = 160.0
     xw_delay: float = 1.0            # from the warning circle appearing to the hit
     xw_damage: float = 50.0 + AP * 0.65              # base + AP x 0.65
     xw_range: float = 1000.0
     xw_cooldown: float = 14.0
-    # Poison pool: circle that deals damage over time, lowest damage
+    # Plasma pool: circle that deals damage over time, lowest damage
     # (MOBA-style: radius 280, 5 s, damage on landing and every 0.5 s)
     mw_radius: float = 280.0
     mw_duration: float = 5.0
     mw_tick: float = 0.5
     mw_tick_damage: float = 9.0 + AP * 0.1            # per tick: base + AP x 0.1 (up to 2x at low health)
-    mw_min_offset: float = 200.0     # Poison pool lands this far from the champion...
+    mw_min_offset: float = 200.0     # Plasma pool lands this far from the champion...
     mw_max_offset: float = 650.0     # ...up to this far (sometimes on top of it)
     mw_range: float = 900.0
     mw_cooldown: float = 12.0
@@ -105,7 +105,7 @@ class Config:
     enemy_speed: float = 400.0
     enemy_ring_x: float = 780.0      # enemies stay on this ellipse around the champion,
     enemy_ring_y: float = 400.0      # just inside the edge of the 1800 x 1000 screen
-    q_side_angle: float = 0.45       # Archer stays within this angle (rad) of straight left/right
+    q_side_angle: float = 0.45       # Laser bot stays within this angle (rad) of straight left/right
     # difficulty: enemies gain ability haste with each level; cooldowns are divided by 1 + AH / 100
     ah_per_level: float = 12.5       # +12.5 AH per level after the first...
     ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 9
@@ -121,11 +121,11 @@ class Config:
 
 
 Q, XW, MW = 0, 1, 2
-ENEMY_NAMES = ("Archer", "Mage", "Witch")   # enemy i casts skill kind i
+ENEMY_NAMES = ("Laser bot", "Mortar bot", "Plasma bot")   # enemy i casts skill kind i
 
 
 def mw_ticks_now(timer, cfg):
-    """True if a Poison pool with `timer` seconds left deals a damage tick this tick:
+    """True if a Plasma pool with `timer` seconds left deals a damage tick this tick:
     when it lands (timer == duration) and every 0.5 s after, while it lasts."""
     if timer > cfg.mw_duration + 1e-9 or timer <= 1e-9:
         return False
@@ -142,7 +142,7 @@ class Skill:
     dx: float = 0.0          # direction (Q only)
     dy: float = 0.0
     radius: float = 0.0      # circles (W skills)
-    timer: float = 0.0       # Meteor: time until it lands; Poison pool: time left
+    timer: float = 0.0       # Mortar: time until it lands; Plasma pool: time left
     traveled: float = 0.0    # Q only
     alive: bool = True
     id: int = 0
@@ -253,7 +253,7 @@ class Game:
         return (c.q_range, c.xw_range, c.mw_range)[kind]
 
     def _clamp_angle(self, e):
-        # the Archer pokes from long range, so it stays to the left or right of the
+        # the Laser bot pokes from long range, so it stays to the left or right of the
         # champion (the screen is wider than it is tall)
         if e.kind != Q:
             return

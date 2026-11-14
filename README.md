@@ -1,7 +1,7 @@
 # Dodge Lab
 
 CS 4210 final project. A reinforcement learning agent learns to dodge MOBA-style skills
-(Arrow, Meteor, Poison pool) under human-like constraints, and a web game lets people play the same game
+(Laser, Mortar, Plasma pool) under human-like constraints, and a web game lets people play the same game
 and compare themselves to the AI on a leaderboard. The constraints make the AI play more like a person,
 but it is not a fully fair human comparison (see "What the AI still gets for free" below).
 
@@ -96,7 +96,7 @@ did slightly better than the curriculum model (58.4 s), which took about 11M ste
 ### A better teacher: SmartDodger
 
 The first hand-coded dodger ignored its own reaction delay: it planned from a 200-250 ms old view
-as if no time had passed, so it thought every Arrow was about 450 units further away than it was.
+as if no time had passed, so it thought every Laser was about 450 units further away than it was.
 `SmartDodger` (`dodge/baselines.py`) has exactly the same limits as the AI (same random 200-250 ms
 delayed view, same 100 ms click gap and click noise, and only what the AI's observation shows), but
 it plans from the moment its click actually happens, tries 16 directions x 3 walk lengths over 1.5 s,
@@ -219,19 +219,19 @@ npm run test:api                   # accounts + leaderboard tests
 - Enemies level up every 12 s (up to 18) and gain 12.5 ability haste per level, up to 100 at
   level 9 (96 s). Cooldowns are divided by 1 + AH / 100, so they are halved from level 9 on.
   The hand-coded dodger lasts 44 s on average (50 games), and no game reaches the 120 s cap. Each enemy maxes its skill first, so it reaches rank 1/2/3/4/5 at
-  level 1/4/5/7/9. Damage and cooldowns follow MOBA-style values per rank, and the Archer's AD grows by
+  level 1/4/5/7/9. Damage and cooldowns follow MOBA-style values per rank, and the Laser bot's AD grows by
   3.75 per level with a MOBA-style stat growth formula. The web game shows the level on each enemy,
   the current ranks, damage and cooldowns in the HUD, and a banner on every level-up.
-- Three enemies, the Archer, the Mage and the Witch, walk around near the edge of the screen at speed 400 (the Archer
+- Three enemies, the Laser bot, the Mortar bot and the Plasma bot, walk around near the edge of the screen at speed 400 (the Laser bot
   stays to the left or right, at long range). They are faster than the robot (370) on purpose: at 330,
   just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
-  comes out of its caster. Cooldowns by rank: Arrow 5.5/5.25/5/4.75/4.5 s, Meteor 14/13/12/11/10 s,
-  Poison pool 12 s at every rank.
-- Arrow (MOBA-style values): a 120-wide rectangle flying at 2000 units/s for 1200 units.
+  comes out of its caster. Cooldowns by rank: Laser 5.5/5.25/5/4.75/4.5 s, Mortar 14/13/12/11/10 s,
+  Plasma pool 12 s at every rank.
+- Laser (MOBA-style values): a 120-wide rectangle flying at 2000 units/s for 1200 units.
   Damage 20/45/70/95/120 + AD x 1.3 + AP x 0.4 (138 at level 1).
-- Meteor (range 1000): circle of radius 160 that lands 1.0 s after it appears (easier than the
+- Mortar (range 1000): circle of radius 160 that lands 1.0 s after it appears (easier than the
   real 275 / ~0.78 s). Damage 50/85/120/155/190 + AP x 0.65 (115 at level 1).
-- Poison pool (range 900, MOBA-style values): a circle of radius 280 for 5 s that deals damage when it
+- Plasma pool (range 900, MOBA-style values): a circle of radius 280 for 5 s that deals damage when it
   lands and every 0.5 s after: 9/15.5/22/28.5/35 + AP x 0.1 per tick (19 at level 1), up to
   double at low health.
 - Games end at 0 HP or 120 s.
@@ -249,7 +249,7 @@ npm run test:api                   # accounts + leaderboard tests
 These constraints limit how fast and how precisely the AI acts, not how it perceives the game.
 The AI reads structured state features (exact positions, directions, radii and timers of every
 skill and enemy, as numbers), while a person has to interpret the rendered 3D scene: judge
-distances by eye, notice a cast ring, and estimate when a Meteor lands. So the leaderboard is
+distances by eye, notice a cast ring, and estimate when a Mortar lands. So the leaderboard is
 "humans vs. an agent with human-like reaction and click limits", not a perfectly fair comparison.
 
 Stretch idea: give the AI a small top-down image of the screen (e.g. 64x64, one channel each for
@@ -272,7 +272,7 @@ Current game (enemy levels + level-based ability haste). Deterministic actions, 
 The website uses `runs/bc_smart_ppo` (see Player replays below: a clone of SmartDodger plus PPO;
 70.1 s here, 63.4 s in the browser test over 30 games). Before that it used `runs/bc_ppo`
 (59.3 s here, 62.8 s in the browser) and before that `runs/ppo_curriculum`, whose observation includes the enemy level and skill rank
-(earlier models could not see them), and half its training games started at levels 2-9. Arrow,
+(earlier models could not see them), and half its training games started at levels 2-9. Laser,
 the hardest skill to dodge, hit it on 17% of its casts, down from 30% for `runs/ppo_levels_ft`
 (the hand-coded dodger: 25%). In the browser (`web/tools/ai-eval.ts`, 30 games) it averaged 55.1 s.
 
