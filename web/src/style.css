@@ -290,7 +290,8 @@ body.paused #view { filter: blur(14px) brightness(0.55); }
 @media (prefers-reduced-motion: reduce) { #hit-vignette.on { animation-duration: 160ms; } }
 
 /* ---------- settings window ---------- */
-.brand .settings-btn { margin-left: auto; color: var(--muted); }
+.brand .settings-btn { margin-left: auto; width: 42px; height: 42px; border-radius: 12px; color: var(--muted); }
+.brand .settings-btn svg { width: 26px; height: 26px; }
 .brand .settings-btn:hover { color: var(--ink); }
 #settings { position: fixed; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); margin: 0;
   width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; z-index: 30;
