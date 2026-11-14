@@ -89,7 +89,6 @@ a { color: var(--mint-ink); }
   border-radius: 6px; background: #fff; color: var(--ink); font-family: inherit; font-size: 12px; font-weight: 700;
   line-height: 1.45; text-align: center; }
 .help .tip { margin: 4px 0 0; }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 .sw.q { background: var(--q); } .sw.xw { background: var(--xw); } .sw.mw { background: var(--mw); }
 
@@ -276,8 +275,8 @@ body.just-over #over, body.just-over #board { pointer-events: none; }
 body.paused #view { filter: blur(14px) brightness(0.55); }
 #pause { z-index: 20; width: min(420px, calc(100% - 32px)); }
 #pause-btn { pointer-events: auto; }
-/* four buttons in a 2 x 2 grid: Resume, Restart / Settings, Quit */
-#pause .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* the four buttons stacked in one column */
+#pause .buttons { display: grid; grid-template-columns: 1fr; gap: 8px; }
 #pause .buttons button { width: 100%; margin: 0; }
 @media (max-width: 700px), (max-height: 520px) {
   #pause { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; width: calc(100% - 24px); }
