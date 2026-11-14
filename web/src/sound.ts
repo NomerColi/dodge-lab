@@ -113,14 +113,19 @@ export function poisonLand() {
 }
 
 // the robot takes damage: thud, louder for bigger hits; small Plasma pool ticks are just a tick
+// the player robot taking damage: a short metal clank for a laser or mortar hit, and a
+// soft electric crackle for each plasma tick, so standing in a pool doesn't get noisy
 export function hit(damage: number) {
-  if (damage < 60) {
-    tone("sine", 320, 220, 0.12, 0.06);
+  if (damage < 40) {
+    noise("bandpass", 2200, 1400, 4, 0.10, 0.06);
+    tone("square", 880, 620, 0.025, 0.05);
     return;
   }
-  const k = Math.min(damage / 200, 1.5);
-  noise("lowpass", 700, 120, 0.8, 0.35 * k, 0.18);
-  tone("sine", 160, 55, 0.45 * k, 0.18);
+  const k = Math.min(damage / 120, 1.3);
+  noise("bandpass", 3200, 1800, 3, 0.22 * k, 0.05);   // the strike
+  tone("sine", 610, 580, 0.16 * k, 0.22);             // metal ring, two off-key partials
+  tone("sine", 1490, 1420, 0.07 * k, 0.16);
+  tone("triangle", 150, 60, 0.30 * k, 0.14);          // body thump
 }
 
 export function levelUp() {

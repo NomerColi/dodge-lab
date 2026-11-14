@@ -279,3 +279,12 @@ body.paused #view { filter: blur(14px) brightness(0.55); }
 @media (max-width: 700px), (max-height: 520px) {
   #pause { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; width: calc(100% - 24px); }
 }
+
+/* brief warm tint at the screen edges when a laser or mortar lands on the robot */
+#hit-vignette {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 90, 74, 0.55) 100%);
+}
+#hit-vignette.on { animation: hit-vignette 320ms ease-out; }
+@keyframes hit-vignette { from { opacity: 0.5; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #hit-vignette.on { animation-duration: 160ms; } }

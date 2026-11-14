@@ -121,6 +121,31 @@ const robot = new THREE.Group();
 const robotEyes: THREE.Mesh[] = [];
 let nextBlink = performance.now() + 2000;
 champ.add(robot);
+// hit feedback: a short warm tint on the robot, a small recoil and the hitbox ring
+// flashing; big hits (laser, mortar) also tint the screen edges for a moment
+const hitMats: { mat: THREE.MeshStandardMaterial; base: THREE.Color }[] = [];
+const HIT_COLOR = new THREE.Color(0xff5a4a);
+const RING_COLOR = new THREE.Color(0x3ddbb1);
+const HIT_MS = 220;
+let hitAt = -1e9, hitStrength = 0;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function onHit(damage: number) {
+  hitAt = performance.now();
+  hitStrength = damage >= 40 ? 1 : 0.3; // plasma ticks get a lighter touch
+  if (damage >= 40) {
+    const v = $("hit-vignette");
+    v.classList.remove("on"); void v.offsetWidth; v.classList.add("on");
+  }
+}
+function drawHit(now: number) {
+  const t = (now - hitAt) / HIT_MS;
+  const f = t >= 0 && t < 1 ? (1 - t) * (1 - t) : 0;
+  const k = f * hitStrength;
+  for (const { mat, base } of hitMats) mat.emissive.copy(base).lerp(HIT_COLOR, 0.6 * k);
+  if (!hitMats.length) (body.material as THREE.MeshStandardMaterial).emissive.copy(HIT_COLOR).multiplyScalar(0.6 * k);
+  (hitbox.material as THREE.MeshBasicMaterial).color.copy(RING_COLOR).lerp(HIT_COLOR, f > 0 ? Math.min(1, 1.4 * f) : 0);
+  robot.rotation.z = reduceMotion ? 0 : 0.12 * k;
+}
 new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
   gltf.scene.scale.setScalar(125); // the model is ~1.35 units tall and faces +x
   robot.add(gltf.scene);
@@ -133,6 +158,15 @@ new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
     mesh.geometry.translate(-c.x, -c.y, -c.z);
     mesh.position.add(c);
     robotEyes.push(mesh);
+  });
+  // own copies of the body materials so a hit can tint just this robot (not the eyes)
+  gltf.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    if (mat.name === "eye" || !mat.emissive) return;
+    mesh.material = mat.clone();
+    hitMats.push({ mat: mesh.material as THREE.MeshStandardMaterial, base: mat.emissive.clone() });
   });
   body.visible = head.visible = false;
 }, undefined, (err) => console.warn("robot model failed to load", err));
@@ -708,7 +742,7 @@ function playSounds(g: Game, wasCasting: boolean[], before: Map<number, number>,
     else sfx.poisonLand();
   }
   for (const [id, kind] of before) if (!now.has(id) && kind === XW) sfx.meteorBoom();
-  if (damage > 0) sfx.hit(damage);
+  if (damage > 0) { sfx.hit(damage); onHit(damage); }
 }
 
 function toggleCamLock() {
@@ -839,6 +873,7 @@ function draw(alpha: number) {
     const dtFrame = Math.min((now - lastDrawAt) / 1000, 0.1);
     lastDrawAt = now;
     updateEffects(now);
+    drawHit(now);
     const alive = new Set<number>();
     for (const s of game.skills) {
       alive.add(s.id);
