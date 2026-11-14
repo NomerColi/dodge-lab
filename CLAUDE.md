@@ -29,8 +29,7 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 - Enemies gain a level every 12 s (max 20); skills rank up at levels 1/3/5/7/9, and ability haste grows
   10 per level up to 100 (cooldowns / (1 + AH/100)). On 2026-11-14 Cho had every wiki-derived value
   changed to the game's own numbers (README "Game rules"), including speed 370 -> 360; SmartDodger now 62.2 s.
-  The website AI (trained on the old values) dropped from 66.7 to 59.5 s on them; old leaderboard
-  scores and replays were made under the old values.
+  See the Barrage note under Website for the current numbers.
 - Click = direction + duration (distance / speed), like a MOBA right-click. Hold to keep moving toward
   the cursor; S (or the Stop button on phones) stops.
 
@@ -98,10 +97,11 @@ Lessons worth keeping:
   profile window and a unique user ID per account (`DL-` + 8 characters, `GET /api/profile?user=` or
   `?id=`; old accounts get one on first login or lookup), and a training-stage picker for Watch the AI
   (`web/public/stages/`, written by `export_stages.py`; only the Final stage posts AI scores).
-- Barrage mode (2026-11-14, Cho): a menu switch Classic / Barrage. Barrage = cooldowns x0.4 (2.5x the shots),
-  damage x0.5 (`Config.cd_scale` / `dmg_scale`, `BARRAGE` in `web/src/replay.ts`). Replays carry `mode: "barrage"`;
-  its own leaderboard (Blobs keys `barrage/player/...`, `barrage/ai`). Classic is unchanged. 30 eval games:
-  SmartDodger 54.4 s, website AI (trained on Classic) 46.3 s. `bc.py --include-barrage` uses those replays.
+- Barrage (2026-11-14, Cho): first a Classic/Barrage switch, then Cho made Barrage the only rules
+  (cooldowns x0.4 = 2.5x the shots, damage x0.5, folded into the tables in game.py/game.ts) and had
+  the leaderboards cleared: scores now live under the `v2/` prefix in Blobs (old keys unused), and
+  replays recorded under older rules (different `rules` hash) can't be scored. On these rules:
+  SmartDodger 46.3 s, website AI `bc_nolevel_ppo` 40.2 s (trained on the old rules; not retrained yet).
 - Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
   1000 / 360 / 200. Custom games are saved for training but never go on the leaderboard.
 

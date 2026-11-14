@@ -119,8 +119,6 @@ def main():
                    help="also learn from custom games (other health, speed or ability haste)")
     p.add_argument("--include-busy", action="store_true",
                    help="also learn from custom games with the Busy practice settings (health 1000, AH 200)")
-    p.add_argument("--include-barrage", action="store_true",
-                   help="also learn from Barrage games (2.5x the shots, half the damage)")
     p.add_argument("--augment", type=int, default=2, help="replays per game with different reaction delays")
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch", type=int, default=1024)
@@ -143,8 +141,6 @@ def main():
         reps = [r for r in reps if r.get("verified", True) and abs(replay_game(r["replay"]).time - r["time"]) < 1e-6]
         if not args.include_custom:
             reps = [r for r in reps if not r["replay"].get("custom") or (args.include_busy and is_busy(r["replay"]))]
-        if not args.include_barrage:
-            reps = [r for r in reps if r["replay"].get("mode") != "barrage"]
     good = [r for r in reps if r["time"] >= args.min_time]
     print(f"{len(reps)} games, {len(good)} at least {args.min_time:.0f} s")
     rng = np.random.default_rng(args.seed)

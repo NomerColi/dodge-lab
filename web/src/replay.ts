@@ -9,18 +9,12 @@ import { Config, Game, type GameConfig } from "./game";
 export type ReplayClick = [number, number, number, number];
 // custom games (web menu) also save their settings; normal games leave `custom` out
 export type CustomRules = { maxHp: number; moveSpeed: number; ahFixed: number };
-// Barrage games say so with `mode`; Classic games leave it out
-export type Variant = "classic" | "barrage";
-export type Replay = { v: 1; seed: number; clicks: ReplayClick[]; custom?: CustomRules; mode?: "barrage" };
-
-// Barrage: the bots shoot 2.5x as often (cooldowns x0.4) for half the damage
-export const BARRAGE = { cdScale: 0.4, dmgScale: 0.5 } as const;
+export type Replay = { v: 1; seed: number; clicks: ReplayClick[]; custom?: CustomRules };
 
 export const CUSTOM_LIMITS = { maxHp: [50, 5000], moveSpeed: [100, 1000], ahFixed: [0, 500] } as const;
 
-export function rulesFor(custom?: CustomRules | null, variant: Variant = "classic"): GameConfig {
-  if (custom) return { ...Config, ...custom };
-  return variant === "barrage" ? { ...Config, ...BARRAGE } : Config;
+export function rulesFor(custom?: CustomRules | null): GameConfig {
+  return custom ? { ...Config, ...custom } : Config;
 }
 
 function validCustom(c: unknown): c is CustomRules {
@@ -34,9 +28,8 @@ const MAX_TICKS = Math.ceil(Config.maxTime / Config.dt) + 1;
 
 export class Recorder {
   replay: Replay;
-  constructor(public game: Game, seed: number, custom?: CustomRules | null, variant: Variant = "classic") {
+  constructor(public game: Game, seed: number, custom?: CustomRules | null) {
     this.replay = custom ? { v: 1, seed, clicks: [], custom } : { v: 1, seed, clicks: [] };
-    if (!custom && variant === "barrage") this.replay.mode = "barrage";
   }
   // a human click, without the AI's click noise; recorded only if the game took it
   click(dx: number, dy: number, duration: number): boolean {
@@ -52,7 +45,6 @@ export function validReplay(r: unknown): r is Replay {
   if (!x || x.v !== 1 || !Number.isInteger(x.seed) || x.seed < 0 || x.seed >= 2 ** 32 || !Array.isArray(x.clicks)) return false;
   if (x.clicks.length > MAX_TICKS) return false;
   if (x.custom !== undefined && !validCustom(x.custom)) return false;
-  if (x.mode !== undefined && (x.mode !== "barrage" || x.custom !== undefined)) return false;
   let last = 0;
   for (const c of x.clicks) {
     if (!Array.isArray(c) || c.length !== 4 || !c.every(Number.isFinite)) return false;
@@ -64,7 +56,7 @@ export function validReplay(r: unknown): r is Replay {
 
 // plays the game again from the recording; returns the finished game
 export function replayGame(r: Replay): Game {
-  const g = new Game(r.seed, rulesFor(r.custom, r.mode ?? "classic"));
+  const g = new Game(r.seed, rulesFor(r.custom));
   let i = 0;
   for (let tick = 0; !g.done && tick < MAX_TICKS; tick++) {
     while (i < r.clicks.length && r.clicks[i][0] === tick) {

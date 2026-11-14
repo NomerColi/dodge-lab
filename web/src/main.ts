@@ -7,7 +7,7 @@ import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage
 import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
 import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
-import { Recorder, rulesFor, type CustomRules, type Variant } from "./replay";
+import { Recorder, rulesFor, type CustomRules } from "./replay";
 import { icons, LOGO } from "./icons";
 
 const W = Config.width, H = Config.height;
@@ -400,9 +400,6 @@ function updateEffects(now: number) {
 type Mode = "human" | "ai";
 let mode: Mode = "human";
 let custom: CustomRules | null = null; // custom game settings, null for a normal game
-// Classic or Barrage (bots shoot 2.5x as often for half the damage), picked on the menu
-let variant: Variant = "classic";
-try { if (localStorage.getItem("dodge-variant") === "barrage") variant = "barrage"; } catch { /* storage blocked */ }
 let game: Game | null = null;
 let recorder: Recorder | null = null; // records human games (seed + clicks)
 let view = new DelayedView();
@@ -588,8 +585,8 @@ function start(m: Mode, rules: CustomRules | null = custom) {
   for (const mesh of skillMeshes.values()) scene.remove(mesh);
   skillMeshes.clear();
   const seed = (Math.random() * 2 ** 31) >>> 0;
-  game = new Game(seed, rulesFor(custom, variant));
-  recorder = new Recorder(game, seed, custom, variant);
+  game = new Game(seed, rulesFor(custom));
+  recorder = new Recorder(game, seed, custom);
   view = new DelayedView();
   view.push(game.snapshot());
   prevChamp = { x: game.champ.x, y: game.champ.y };
@@ -636,9 +633,9 @@ function updateLevels(g: Game) {
     $("enemy-lv").textContent = String(lv);
     $("enemy-ah").textContent = g.abilityHaste().toFixed(1).replace(/\.0$/, "");
     $("skill-ranks").innerHTML = [Q, XW, MW].map((k) => {
-      const dmg = skillDamage(k, lv) * g.cfg.dmgScale;
+      const dmg = skillDamage(k, lv);
       const text = k === MW ? t("perTick", { a: dmg.toFixed(0), b: (2 * dmg).toFixed(0) }) : t("dmg", { n: dmg.toFixed(0) });
-      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${dict().skills[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${(skillCooldown(k, lv) / g.haste() * g.cfg.cdScale).toFixed(1)} s</div>`;
+      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${dict().skills[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${(skillCooldown(k, lv) / g.haste()).toFixed(1)} s</div>`;
     }).join("");
   }
   const next = lv < MAX_LEVEL ? (lv * g.cfg.levelInterval - g.time).toFixed(0) + " s" : "max";
@@ -907,7 +904,7 @@ function draw(alpha: number) {
 }
 
 // ---------- leaderboard and accounts (Netlify function at /api) ----------
-type Score = { mode: Mode; time: number; date: string; variant?: Variant }; // no variant = Classic
+type Score = { mode: Mode; time: number; date: string; rules?: number }; // rules 2 = since 2026-11-14
 type Board = { players: { username: string; best: number; games: number; average: number }[];
   ai: { best: number; games: number; average: number; top: { time: number; date: string }[] } };
 let pendingTime: number | null = null;
@@ -943,23 +940,22 @@ function loadScores(): Score[] {
 }
 function saveLocal(m: Mode, time: number) {
   const s = loadScores();
-  s.push({ mode: m, time, date: new Date().toISOString(), variant });
+  s.push({ mode: m, time, date: new Date().toISOString(), rules: 2 });
   s.sort((a, b) => b.time - a.time);
   try { localStorage.setItem("dodge-scores", JSON.stringify(s.slice(0, 50))); } catch { /* storage blocked */ }
 }
 function bestOf(m: Mode) {
-  return Math.max(0, ...loadScores().filter((s) => s.mode === m && (s.variant ?? "classic") === variant).map((s) => s.time));
+  return Math.max(0, ...loadScores().filter((s) => s.mode === m && s.rules === 2).map((s) => s.time));
 }
 
 async function renderScores() {
   const me = account.name;
   drawMeCard();
-  $("board-title").textContent = `${t("leaderboard")} · ${dict().variants[variant]}`;
   const row = (rank: number, name: string, time: number, cls = "", user = "") =>
     `<tr><td class="rank">${rank}.</td><td class="${cls}"${user ? ` data-user="${user}"` : ""}>${name}</td><td>${time.toFixed(1)} s</td></tr>`;
   const empty = (text: string) => `<tr><td class="muted" colspan="3">${text}</td></tr>`;
   try {
-    const b: Board = await api(variant === "barrage" ? "leaderboard?variant=barrage" : "leaderboard");
+    const b: Board = await api("leaderboard");
     $("players").innerHTML = b.players.map((p, i) =>
       row(i + 1, `${escapeHtml(p.username)} <span class="muted small">${t("games", { n: p.games })}</span>`, p.best, p.username === me ? "me" : "", escapeHtml(p.username)),
     ).join("") || empty(t("noPlayers"));
@@ -968,7 +964,7 @@ async function renderScores() {
     ).join("") || empty(t("aiNotPlayed"));
   } catch {
     // offline: show this device's own runs
-    const local = loadScores().filter((s) => (s.variant ?? "classic") === variant);
+    const local = loadScores().filter((s) => s.rules === 2); // older runs were under other rules
     const runs = (m: Mode, n: number) => local.filter((s) => s.mode === m).slice(0, n);
     $("players").innerHTML = empty(t("offline")) +
       (runs("human", 10).map((s, i) => row(i + 1, icons.you + t("youRow"), s.time)).join("") || empty(t("noGames")));
@@ -1111,7 +1107,7 @@ function saveCustom(time: number) {
 
 function showModeLabel() {
   const base = mode === "ai" ? t("aiPlaying") + (stage === "final" ? "" : ` · ${dict().stageNames[stage]}`) : t("you");
-  $("mode-label").textContent = custom ? `${base} (${t("customLabel")})` : variant === "barrage" ? `${base} (${dict().variants.barrage})` : base;
+  $("mode-label").textContent = custom ? `${base} (${t("customLabel")})` : base;
 }
 
 function saveScore(m: Mode, time: number) {
@@ -1119,7 +1115,7 @@ function saveScore(m: Mode, time: number) {
   if (m === "ai" && stage !== "final") return; // earlier training stages stay off the leaderboard
   saveLocal(m, time);
   if (m === "ai") {
-    api("score", { mode: "ai", time, variant }).catch(() => {});
+    api("score", { mode: "ai", time }).catch(() => {});
     return;
   }
   pendingTime = time;
@@ -1187,20 +1183,6 @@ $("menu-btn").addEventListener("click", () => {
   $("board").classList.remove("hidden");
   renderScores();
 });
-// Classic / Barrage switch on the menu; the leaderboard shows the chosen one
-function drawVariant() {
-  document.querySelectorAll<HTMLElement>("[data-variant]").forEach((el) =>
-    el.classList.toggle("active", el.dataset.variant === variant));
-  $("variant-note").textContent = dict().variantNotes[variant];
-}
-document.querySelectorAll<HTMLElement>("[data-variant]").forEach((b) => b.addEventListener("click", () => {
-  variant = b.dataset.variant === "barrage" ? "barrage" : "classic";
-  try { localStorage.setItem("dodge-variant", variant); } catch { /* storage blocked */ }
-  drawVariant();
-  renderScores();
-}));
-drawVariant();
-onLangChange(drawVariant);
 renderScores();
 requestAnimationFrame(frame);
 

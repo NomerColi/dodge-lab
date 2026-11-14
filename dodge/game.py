@@ -18,16 +18,18 @@ from .rng import Rng
 
 
 # Enemy level-up: every enemy upgrades the skill it casts, reaching skill rank
-# 1/2/3/4/5 at enemy level 1/3/5/7/9. The numbers are this game's own round values.
+# 1/2/3/4/5 at enemy level 1/3/5/7/9. The numbers are this game's own values. Since
+# 2026-11-14 the game is "Barrage": many fast, light shots (these are 2.5x as frequent and
+# half as strong as the first version's).
 RANK_LEVELS = (1, 3, 5, 7, 9)
 MAX_LEVEL = 20
-Q_DAMAGE = (140.0, 160.0, 180.0, 200.0, 220.0)  # Laser, plus Q_PER_LEVEL for each enemy level after 1
-Q_PER_LEVEL = 5.0
-Q_COOLDOWNS = (6.0, 5.5, 5.0, 4.5, 4.0)
-XW_DAMAGE = (110.0, 140.0, 170.0, 200.0, 230.0)  # Mortar
-XW_COOLDOWNS = (13.0, 12.0, 11.0, 10.0, 10.0)
-MW_DAMAGE = (20.0, 25.0, 30.0, 35.0, 40.0)       # Plasma pool, per tick
-MW_COOLDOWNS = (11.0, 11.0, 11.0, 11.0, 11.0)   # the same at every rank
+Q_DAMAGE = (70.0, 80.0, 90.0, 100.0, 110.0)     # Laser, plus Q_PER_LEVEL for each enemy level after 1
+Q_PER_LEVEL = 2.5
+Q_COOLDOWNS = (2.4, 2.2, 2.0, 1.8, 1.6)
+XW_DAMAGE = (55.0, 70.0, 85.0, 100.0, 115.0)     # Mortar
+XW_COOLDOWNS = (5.2, 4.8, 4.4, 4.0, 4.0)
+MW_DAMAGE = (10.0, 12.5, 15.0, 17.5, 20.0)       # Plasma pool, per tick
+MW_COOLDOWNS = (4.4, 4.4, 4.4, 4.4, 4.4)        # the same at every rank
 
 
 def enemy_level(t, interval):
@@ -72,24 +74,24 @@ class Config:
     q_width: float = 100.0
     q_length: float = 100.0
     q_range: float = 1200.0
-    q_damage: float = 140.0          # rank 1 / level 1 (later ranks: skill_damage)
-    q_cooldown: float = 6.0          # rank 1 cooldowns (seconds), shortened over time by `haste`
+    q_damage: float = 70.0           # rank 1 / level 1 (later ranks: skill_damage)
+    q_cooldown: float = 2.4          # rank 1 cooldowns (seconds), shortened over time by `haste`
     # Mortar: delayed circle with a warning, middle damage
     xw_radius: float = 180.0
     xw_delay: float = 1.0            # from the warning circle appearing to the hit
-    xw_damage: float = 110.0
+    xw_damage: float = 55.0
     xw_range: float = 1000.0
-    xw_cooldown: float = 13.0
+    xw_cooldown: float = 5.2
     # Plasma pool: circle that deals damage over time, lowest damage
     # (radius 300, 5 s, damage on landing and every 0.5 s)
     mw_radius: float = 300.0
     mw_duration: float = 5.0
     mw_tick: float = 0.5
-    mw_tick_damage: float = 20.0     # per tick (up to 2x at low health)
+    mw_tick_damage: float = 10.0     # per tick (up to 2x at low health)
     mw_min_offset: float = 200.0     # Plasma pool lands this far from the champion...
     mw_max_offset: float = 600.0     # ...up to this far (sometimes on top of it)
     mw_range: float = 900.0
-    mw_cooldown: float = 11.0
+    mw_cooldown: float = 4.4
     # enemy champions
     cast_time: float = 0.25          # cast animation of every skill
     enemy_speed: float = 400.0
@@ -100,8 +102,6 @@ class Config:
     ah_per_level: float = 10.0       # +10 AH per level after the first...
     ah_max: float = 100.0            # ...up to 100 AH (cooldowns halved) at level 11
     ah_fixed: float = -1.0           # website custom games: fixed ability haste (-1 = grows with level)
-    cd_scale: float = 1.0            # Barrage mode: cooldowns are multiplied by this (0.4 = 2.5x the shots)...
-    dmg_scale: float = 1.0           # ...and damage by this
     start_level: int = 1             # training curriculum: games can start at a later enemy level
     level_interval: float = 12.0     # enemies gain a level this often (tuned so a game lasts about a minute)
     # click limits (human-like)
@@ -238,7 +238,7 @@ class Game:
         return enemy_level(self.time + (c.start_level - 1) * c.level_interval, c.level_interval)
 
     def _cooldown(self, kind):
-        return skill_cooldown(kind, self.level()) / self.haste() * self.cfg.cd_scale
+        return skill_cooldown(kind, self.level()) / self.haste()
 
     def _range(self, kind):
         c = self.cfg
@@ -360,7 +360,7 @@ class Game:
                 half_len = c.q_length / 2 + step / 2
                 mx, my = s.x + s.dx * step / 2, s.y + s.dy * step / 2
                 if _circle_hits_rect(ch.x, ch.y, mx, my, s.dx, s.dy, half_len, c.q_width / 2, r):
-                    damage += skill_damage(Q, lv) * c.dmg_scale
+                    damage += skill_damage(Q, lv)
                     s.alive = False
                 s.x += s.dx * step
                 s.y += s.dy * step
@@ -371,12 +371,12 @@ class Game:
                 s.timer -= dt
                 if s.timer <= 1e-9:
                     if math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
-                        damage += skill_damage(XW, lv) * c.dmg_scale
+                        damage += skill_damage(XW, lv)
                     s.alive = False
             else:
                 if mw_ticks_now(s.timer, c) and math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r:
                     # +0% to +100% damage based on missing health, like the real skill
-                    damage += skill_damage(MW, lv) * c.dmg_scale * (2.0 - ch.hp / c.max_hp)
+                    damage += skill_damage(MW, lv) * (2.0 - ch.hp / c.max_hp)
                 s.timer -= dt
                 if s.timer <= 1e-9:
                     s.alive = False

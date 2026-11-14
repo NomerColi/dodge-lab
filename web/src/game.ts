@@ -3,16 +3,17 @@
 import { Rng } from "./rng";
 
 // Enemy level-up (same as dodge/game.py): every enemy upgrades the skill it casts,
-// reaching skill rank 1/2/3/4/5 at enemy level 1/3/5/7/9. This game's own round values.
+// reaching skill rank 1/2/3/4/5 at enemy level 1/3/5/7/9. This game's own values ("Barrage":
+// many fast, light shots).
 export const RANK_LEVELS = [1, 3, 5, 7, 9];
 export const MAX_LEVEL = 20;
-const Q_DAMAGE = [140.0, 160.0, 180.0, 200.0, 220.0]; // plus Q_PER_LEVEL for each enemy level after 1
-const Q_PER_LEVEL = 5.0;
-const Q_COOLDOWNS = [6.0, 5.5, 5.0, 4.5, 4.0];
-const XW_DAMAGE = [110.0, 140.0, 170.0, 200.0, 230.0];
-const XW_COOLDOWNS = [13.0, 12.0, 11.0, 10.0, 10.0];
-const MW_DAMAGE = [20.0, 25.0, 30.0, 35.0, 40.0];
-const MW_COOLDOWNS = [11.0, 11.0, 11.0, 11.0, 11.0];
+const Q_DAMAGE = [70.0, 80.0, 90.0, 100.0, 110.0]; // plus Q_PER_LEVEL for each enemy level after 1
+const Q_PER_LEVEL = 2.5;
+const Q_COOLDOWNS = [2.4, 2.2, 2.0, 1.8, 1.6];
+const XW_DAMAGE = [55.0, 70.0, 85.0, 100.0, 115.0];
+const XW_COOLDOWNS = [5.2, 4.8, 4.4, 4.0, 4.0];
+const MW_DAMAGE = [10.0, 12.5, 15.0, 17.5, 20.0];
+const MW_COOLDOWNS = [4.4, 4.4, 4.4, 4.4, 4.4];
 
 export function enemyLevel(t: number, interval: number): number {
   return Math.min(1 + Math.trunc(t / interval + 1e-9), MAX_LEVEL);
@@ -46,21 +47,21 @@ export const Config = {
   qWidth: 100.0,
   qLength: 100.0,
   qRange: 1200.0,
-  qDamage: 140.0, // rank 1 values, see dodge/game.py
-  qCooldown: 6.0,
+  qDamage: 70.0, // rank 1 values, see dodge/game.py
+  qCooldown: 2.4,
   xwRadius: 180.0,
   xwDelay: 1.0,
-  xwDamage: 110.0,
+  xwDamage: 55.0,
   xwRange: 1000.0,
-  xwCooldown: 13.0,
+  xwCooldown: 5.2,
   mwRadius: 300.0,
   mwDuration: 5.0,
   mwTick: 0.5,
-  mwTickDamage: 20.0,
+  mwTickDamage: 10.0,
   mwMinOffset: 200.0,
   mwMaxOffset: 600.0,
   mwRange: 900.0,
-  mwCooldown: 11.0,
+  mwCooldown: 4.4,
   castTime: 0.25,
   enemySpeed: 400.0,
   enemyRingX: 780.0,
@@ -69,8 +70,6 @@ export const Config = {
   ahPerLevel: 10.0, // +10 ability haste per level after the first...
   ahMax: 100.0, // ...up to 100 AH (cooldowns halved) at level 11
   ahFixed: -1, // web custom games only: a fixed ability haste instead (-1 = grows with level)
-  cdScale: 1.0, // Barrage mode: cooldowns are multiplied by this (0.4 = 2.5x as many shots)...
-  dmgScale: 1.0, // ...and damage by this
   startLevel: 1, // training curriculum only (the web game always starts at level 1)
   levelInterval: 12.0,
   minDuration: 0.1,
@@ -227,7 +226,7 @@ export class Game {
   }
 
   private cooldownOf(kind: number): number {
-    return skillCooldown(kind, this.level()) / this.haste() * this.cfg.cdScale;
+    return skillCooldown(kind, this.level()) / this.haste();
   }
 
   private rangeOf(kind: number): number {
@@ -346,7 +345,7 @@ export class Game {
 
     let damage = 0;
     const lv = this.level();
-    const dmg = (kind: number) => skillDamage(kind, lv) * c.dmgScale;
+    const dmg = (kind: number) => skillDamage(kind, lv);
     for (const s of this.skills) {
       if (s.kind === Q) {
         const step = c.qSpeed * dt;

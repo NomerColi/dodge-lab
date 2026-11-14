@@ -7,12 +7,8 @@ from dodge.env import encode_observation
 
 out = []
 # the last game levels up every second, so it covers every skill rank
-# seed 11 plays Barrage rules (cooldowns x0.4, damage x0.5)
-for seed, interval in ((1, None), (7, None), (2024, None), (5, 1.0), (11, "barrage")):
-    if interval == "barrage":
-        g = Game(seed, Config(cd_scale=0.4, dmg_scale=0.5))
-    else:
-        g = Game(seed, Config(level_interval=interval) if interval else None)
+for seed, interval in ((1, None), (7, None), (2024, None), (5, 1.0)):
+    g = Game(seed, Config(level_interval=interval) if interval else None)
     trace = []
     for t in range(1200):
         if t % 9 == 0:

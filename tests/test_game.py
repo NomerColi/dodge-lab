@@ -106,6 +106,6 @@ def test_enemy_levels_and_ranks():
     assert [skill_rank(lv) for lv in (1, 2, 3, 4, 5, 6, 7, 9, 20)] == [1, 1, 2, 2, 3, 3, 4, 5, 5]
     assert enemy_level(0.0, 12.0) == 1 and enemy_level(12.0, 12.0) == 2 and enemy_level(1e4, 12.0) == 20
     assert skill_damage(Q, 1) == Config().q_damage            # level 1 matches the rank 1 values
-    assert skill_damage(XW, 9) == 230 and skill_cooldown(XW, 9) == 10
-    assert skill_damage(MW, 9) == 40 and skill_cooldown(MW, 9) == 11
-    assert skill_cooldown(Q, 9) == 4.0 and skill_damage(Q, 10) == 220 + 45   # +5 per level
+    assert skill_damage(XW, 9) == 115 and skill_cooldown(XW, 9) == 4.0
+    assert skill_damage(MW, 9) == 20 and skill_cooldown(MW, 9) == 4.4
+    assert skill_cooldown(Q, 9) == 1.6 and skill_damage(Q, 10) == 110 + 22.5   # +2.5 per level

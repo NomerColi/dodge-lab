@@ -17,9 +17,9 @@ const { Game } = await import("../src/game");
 const { Recorder, rulesFor } = await import("../src/replay");
 
 // plays a quick game with random clicks and returns its recording and time
-function playGame(seed: number, custom?: { maxHp: number; moveSpeed: number; ahFixed: number }, variant: "classic" | "barrage" = "classic") {
-  const g = new Game(seed, rulesFor(custom, variant));
-  const rec = new Recorder(g, seed, custom, variant);
+function playGame(seed: number, custom?: { maxHp: number; moveSpeed: number; ahFixed: number }) {
+  const g = new Game(seed, rulesFor(custom));
+  const rec = new Recorder(g, seed, custom);
   let r = seed;
   const rand = () => ((r = (r * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
   while (!g.done) {
@@ -83,17 +83,6 @@ const cu = await call("POST", "replay", { replay: cg.replay, time: cg.time, toke
 check("custom game saved and verified", cu.status === 200 && cu.data.verified && cg.time > 0, cu);
 check("custom game kept off the leaderboard", (await call("POST", "score", { mode: "human", replayId: cu.data.id, token: l.data.token })).status === 400);
 check("silly custom rules refused", (await call("POST", "replay", { replay: { ...cg.replay, custom: { maxHp: 1e9, moveSpeed: 600, ahFixed: 0 } }, time: 1 })).status === 400);
-const bg = playGame(11, undefined, "barrage");
-const bu = await call("POST", "replay", { replay: bg.replay, time: bg.time, token: l.data.token });
-check("barrage game replayed with barrage rules", bu.status === 200 && bu.data.verified && bg.replay.mode === "barrage"
-  && bg.time !== playGame(11).time, { bu, b: bg.time });
-check("barrage score saved", (await call("POST", "score", { mode: "human", replayId: bu.data.id, token: l.data.token })).status === 200);
-await call("POST", "score", { mode: "ai", time: 44, variant: "barrage" });
-const lbB = await call("GET", "leaderboard?variant=barrage");
-check("barrage has its own board", lbB.data.players.length === 1 && lbB.data.players[0].best === bg.time && lbB.data.ai.best === 44 && lbB.data.ai.games === 1, lbB.data);
-const lbC = await call("GET", "leaderboard");
-check("classic board untouched by barrage", lbC.data.ai.games === lb2.data.ai.games && lbC.data.players.every((p: { best: number }) => p.best !== bg.time), lbC.data);
-check("barrage plus custom refused", (await call("POST", "replay", { replay: { ...cg.replay, mode: "barrage" }, time: 1 })).status === 400);
 const pf = await call("GET", "profile?user=CHO");
 check("profile has a user ID and stats", pf.status === 200 && /^DL-[2-9A-HJKMNP-Z]{8}$/.test(pf.data.id) && pf.data.id === s1.data.id && pf.data.id === l.data.id
   && pf.data.games === 2 && pf.data.best === cho.best && pf.data.rank >= 1 && pf.data.players === 2, pf.data);
@@ -102,5 +91,5 @@ check("profile lookup by ID, IDs differ", pf2.status === 200 && pf2.data.usernam
 check("unknown profile refused", (await call("GET", "profile?user=nobody")).status === 404 && (await call("GET", "profile?id=DL-22222222")).status === 404);
 check("replay export needs the key", (await call("GET", "replays?key=nope")).status === 403);
 const ex = await call("GET", "replays?key=export-key");
-check("replay export", ex.status === 200 && ex.data.replays.length === 6 && ex.data.replays.every((r: { replay: unknown }) => !!r.replay), ex.data.replays?.length);
+check("replay export", ex.status === 200 && ex.data.replays.length === 5 && ex.data.replays.every((r: { replay: unknown }) => !!r.replay), ex.data.replays?.length);
 await server.stop();

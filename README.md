@@ -215,7 +215,8 @@ npm run test:api                   # accounts + leaderboard tests
 ## Game rules (game units)
 
 The numbers are this game's own (changed on 2026-11-14 so none of them copy a real MOBA's skill
-values); they were tuned so the game is about as hard as before (SmartDodger 62.2 s vs 66.5 s, website AI 59.5 s vs 66.7 s).
+values). Since then the game is "Barrage": the bots fire often and each hit is light. On these rules
+SmartDodger averages 46.3 s and the website AI (trained on the first rules) 40.2 s over 50 games.
 
 - The view is 1800 x 1000 and follows the champion, like a locked camera, so there are no walls.
   The champion (the robot) has radius 70, speed 360 and 600 HP.
@@ -226,14 +227,13 @@ values); they were tuned so the game is about as hard as before (SmartDodger 62.
 - Three enemies, the Laser bot, the Mortar bot and the Plasma bot, walk around near the edge of the screen at speed 400 (the Laser bot
   stays to the left or right, at long range). They are faster than the robot (360) on purpose: at 330,
   just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
-  comes out of its caster. Cooldowns by rank: Laser 6/5.5/5/4.5/4 s, Mortar 13/12/11/10/10 s,
-  Plasma pool 11 s at every rank.
+  comes out of its caster. Cooldowns by rank: Laser 2.4/2.2/2.0/1.8/1.6 s, Mortar 5.2/4.8/4.4/4.0/4.0 s,
+  Plasma pool 4.4 s at every rank.
 - Laser: a 100 x 100 rectangle flying at 2100 units/s for 1200 units.
-  Damage 140/160/180/200/220 by rank, plus 5 per enemy level after the first.
-- Mortar (range 1000): circle of radius 180 that lands 1.0 s after it appears. Damage 110/140/170/200/230.
+  Damage 70/80/90/100/110 by rank, plus 2.5 per enemy level after the first.
+- Mortar (range 1000): circle of radius 180 that lands 1.0 s after it appears. Damage 55/70/85/100/115.
 - Plasma pool (range 900): a circle of radius 300 for 5 s that deals damage when it lands and every
-  0.5 s after: 20/25/30/35/40 per tick, up to double at low health.
-- Barrage mode (menu switch): cooldowns x0.4 and damage x0.5; its own leaderboard.
+  0.5 s after: 10/12.5/15/17.5/20 per tick, up to double at low health.
 - Games end at 0 HP or 120 s.
 
 ## Human-like constraints
