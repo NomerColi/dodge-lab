@@ -39,7 +39,7 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
   reward cost per click, aim/duration noise. It knows its own current click.
 - Observation: own HP and move (the enemy level and rank were removed on 2026-11-13 at Cho's request;
   slots 0-1 stay 0), the 3 enemies (position, casting, the Laser bot's aim
-  only), up to 16 skills (nearest first) with type, position, direction, radius, timer and for Q the
+  only; players see no aim line since 2026-11-14, only the bot turning, as in a real MOBA), up to 16 skills (nearest first) with type, position, direction, radius, timer and for Q the
   along/sideways distance. Network: shared per-skill encoder + pooling (OpenAI Five style, `dodge/policy.py`).
 - Reward per tick: +0.01 alive, minus damage x 10/max_hp, minus 0.02 per click. gamma 0.98 (about a
   2.5 s horizon), GAE 0.95, clip 0.2, entropy 0.01 -> 0.001.

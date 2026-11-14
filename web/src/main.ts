@@ -848,7 +848,9 @@ function draw(alpha: number) {
       const cast = m.getObjectByName("cast")!;
       const turn = m.getObjectByName("turn")!;
       cast.visible = casting;
-      turn.visible = casting && e.kind === Q;
+      // no aim line: as in a real MOBA, players read the Laser bot's aim from which way it
+      // turns while casting, not from a path drawn on the ground
+      turn.visible = false;
       // enemies face the robot, or where they aim while casting
       const [fx, fy] = casting ? [e.aimX - e.x, e.aimY - e.y] : [ch.x - e.x, ch.y - e.y];
       if (fx || fy) m.getObjectByName("model")!.rotation.y = -Math.atan2(fy, fx);
