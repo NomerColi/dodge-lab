@@ -7,13 +7,13 @@ import { Rng } from "./rng";
 // many fast, light shots).
 export const RANK_LEVELS = [1, 3, 5, 7, 9];
 export const MAX_LEVEL = 20;
-const Q_DAMAGE = [70.0, 80.0, 90.0, 100.0, 110.0]; // plus Q_PER_LEVEL for each enemy level after 1
-const Q_PER_LEVEL = 2.5;
-const Q_COOLDOWNS = [2.4, 2.2, 2.0, 1.8, 1.6];
-const XW_DAMAGE = [55.0, 70.0, 85.0, 100.0, 115.0];
-const XW_COOLDOWNS = [5.2, 4.8, 4.4, 4.0, 4.0];
-const MW_DAMAGE = [10.0, 12.5, 15.0, 17.5, 20.0];
-const MW_COOLDOWNS = [4.4, 4.4, 4.4, 4.4, 4.4];
+export const Q_DAMAGE = [70.0, 80.0, 90.0, 100.0, 110.0]; // plus Q_PER_LEVEL for each enemy level after 1
+export const Q_PER_LEVEL = 2.5;
+export const Q_COOLDOWNS = [2.4, 2.2, 2.0, 1.8, 1.6];
+export const XW_DAMAGE = [55.0, 70.0, 85.0, 100.0, 115.0];
+export const XW_COOLDOWNS = [5.2, 4.8, 4.4, 4.0, 4.0];
+export const MW_DAMAGE = [10.0, 12.5, 15.0, 17.5, 20.0];
+export const MW_COOLDOWNS = [4.4, 4.4, 4.4, 4.4, 4.4];
 
 export function enemyLevel(t: number, interval: number): number {
   return Math.min(1 + Math.trunc(t / interval + 1e-9), MAX_LEVEL);

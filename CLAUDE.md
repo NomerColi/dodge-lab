@@ -103,6 +103,8 @@ Lessons worth keeping:
   the leaderboards cleared: scores now live under the `v2/` prefix in Blobs (old keys unused), and
   replays recorded under older rules (different `rules` hash) can't be scored. On these rules:
   SmartDodger 46.3 s, website AI `bc_nolevel_ppo` 40.2 s (trained on the old rules; not retrained yet).
+- Menu (2026-11-14): a "Robots" spec sheet left of the menu (`web/src/specs.ts`, numbers read from game.ts), hidden
+  at 701-1279 px widths, below the menu on phones.
 - Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
   1000 / 360 / 200. Custom games are saved for training but never go on the leaderboard.
 

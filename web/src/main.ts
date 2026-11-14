@@ -8,6 +8,7 @@ import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from 
 import * as sfx from "./sound";
 import { DelayedView, encodeObservation, applyAction, OBS_DIM } from "./agent";
 import { Recorder, rulesFor, type CustomRules } from "./replay";
+import { renderSpecs } from "./specs";
 import { icons, LOGO } from "./icons";
 
 const W = Config.width, H = Config.height;
@@ -1183,6 +1184,9 @@ $("menu-btn").addEventListener("click", () => {
   $("board").classList.remove("hidden");
   renderScores();
 });
+// robot spec sheet left of the menu
+renderSpecs($("specs"));
+onLangChange(() => renderSpecs($("specs")));
 renderScores();
 requestAnimationFrame(frame);
 

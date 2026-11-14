@@ -120,6 +120,19 @@ label.check input { width: auto; margin: 0; accent-color: var(--mint-ink); }
 .side h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .side td.rank { width: 2em; color: var(--muted); font-weight: 600; }
 .side td.muted { text-align: left; font-weight: 400; }
+/* ---------- robot spec sheet (left, menu only) ---------- */
+.side.left { right: auto; left: 16px; width: 300px; }
+#app:has(#menu.hidden) #specs { display: none; }
+.spec { padding: 12px 0 10px; border-top: 1px solid var(--line); }
+.spec:first-of-type { border-top: 0; padding-top: 6px; }
+.spec h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: var(--ink); }
+.spec > p { margin: 2px 0 6px; }
+.spec dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
+.spec dt { color: var(--muted); }
+.spec dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sw.you { background: var(--mint); }
+.spec h3 .sw { margin-right: 0; }
+.spec-note { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
 #players td[data-user] { cursor: pointer; }
 #players td[data-user]:hover { text-decoration: underline; }
 
@@ -203,6 +216,7 @@ button.icon svg { width: 16px; height: 16px; }
 /* ---------- narrower screens: menu on top, leaderboard below ---------- */
 @media (max-width: 1279px) {
   .side { position: static; width: auto; margin: 16px; }
+  #specs { display: none; }
   #app:has(#menu:not(.hidden)) .side, #app:has(#over:not(.hidden)) .side { position: absolute; left: 0; right: 0; bottom: 0; top: auto; max-height: calc(45% - 32px); }
   .panel { top: 16px; transform: translateX(-50%); max-height: calc(55% - 16px); }
 }
@@ -230,6 +244,7 @@ button.icon svg { width: 16px; height: 16px; }
     margin: calc(12px + env(safe-area-inset-top)) auto 12px; margin-left: max(12px, env(safe-area-inset-left));
     margin-right: max(12px, env(safe-area-inset-right)); padding: 18px 16px; }
   #profile { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; width: calc(100% - 24px); }
+  #app:has(#menu:not(.hidden)) #specs { display: block; }
   .brand h1 { font-size: 24px; }
   .brand svg { width: 34px; height: 34px; }
   .panel h2 { margin-top: 14px; }
