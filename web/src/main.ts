@@ -227,6 +227,19 @@ const enemyMeshes = ENEMY_NAMES.map((_name, k) => {
   scene.add(g);
   return g;
 });
+// casting animation: a glow that charges up where the shot comes from (in the model's own
+// frame, where it faces +x), and a body pose; after the shot, a short recoil
+const CHARGE_AT: [number, number, number][] = [[112, 120, 0], [40, 168, 0], [70, 105, 0]];
+const castAnim = enemyMeshes.map((m, k) => {
+  const orb = new THREE.Group();
+  orb.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })),
+    new THREE.Mesh(new THREE.SphereGeometry(24, 16, 12), new THREE.MeshBasicMaterial({
+      color: ENEMY_COLORS[k], transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+  orb.position.set(...CHARGE_AT[k]);
+  orb.visible = false;
+  m.getObjectByName("model")!.add(orb);
+  return { orb, wasCasting: false, firedAt: -1e9 };
+});
 // low-poly Laser bot, Mortar bot and Plasma bot made in Blender (tools/blender/enemies.py); the
 // cylinders above stay until the models load, or if they fail to load
 ["laser_bot", "mortar_bot", "plasma_bot"].forEach((file, k) => {
@@ -873,8 +886,23 @@ function draw(alpha: number) {
       const [fx, fy] = casting ? [e.aimX - e.x, e.aimY - e.y] : [ch.x - e.x, ch.y - e.y];
       if (fx || fy) m.getObjectByName("model")!.rotation.y = -Math.atan2(fy, fx);
       // the Laser bot steps along, the Plasma bot floats
-      m.getObjectByName("model")!.position.y = e.kind === Q ? Math.abs(Math.sin(now / 110)) * 6
-        : e.kind === MW ? 8 + Math.sin(now / 380) * 8 : 0;
+      const model = m.getObjectByName("model")!;
+      let y = e.kind === Q ? Math.abs(Math.sin(now / 110)) * 6 : e.kind === MW ? 8 + Math.sin(now / 380) * 8 : 0;
+      // casting animation: k goes 0 -> 1 over the cast, r goes 1 -> 0 over the recoil after it
+      const anim = castAnim[e.kind];
+      if (anim.wasCasting && !casting) anim.firedAt = now;
+      anim.wasCasting = casting;
+      const k = casting ? Math.min(Math.max(1 - (e.casting - alpha * Config.dt) / Config.castTime, 0), 1) : 0;
+      const r = Math.max(0, 1 - (now - anim.firedAt) / 220);
+      anim.orb.visible = casting;
+      if (casting) anim.orb.scale.setScalar(0.35 + 0.9 * k + 0.08 * Math.sin(now / 25));
+      let lean = 0, sy = 1, sxz = 1;
+      if (e.kind === Q) { lean = 0.1 * k + 0.22 * r * r; sy = 1 - 0.05 * k; }            // braces, then kicks back
+      else if (e.kind === XW) { sy = 1 - 0.14 * k + 0.16 * r; sxz = 1 + 0.07 * k - 0.05 * r; lean = 0.12 * r; } // crouches, then pops
+      else { y += 26 * k - 18 * r; sxz = 1 + 0.06 * k; sy = 1 + 0.06 * k - 0.08 * r; }  // rises charging, then dips
+      model.position.y = y;
+      model.rotation.z = lean;
+      model.scale.set(sxz, sy, sxz);
       if (casting) cast.scale.setScalar(1 + 0.3 * (1 - e.casting / Config.castTime));
       if (casting && e.kind === Q) {
         const dx = e.aimX - e.x, dy = e.aimY - e.y;
