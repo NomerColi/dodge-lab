@@ -16,7 +16,7 @@
   --xw: #4f8ff0;
   --mw: #9a5cf0;
   --hp: var(--mint);
-  --wide: "wdth" 125;
+  --wide: "wdth" 100;
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 * { box-sizing: border-box; }
