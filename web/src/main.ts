@@ -114,12 +114,12 @@ hitbox.rotation.x = -Math.PI / 2;
 hitbox.position.y = 2;
 champ.add(body, head, hitbox);
 scene.add(champ);
-// low-poly robot made in Blender (tools/blender/robot.py); the
+// screen-cube robot made in Blender (robot_b in tools/blender/robot_samples.py); the
 // cylinder above stays until it loads, or if it fails to load
 const robot = new THREE.Group();
 champ.add(robot);
 new GLTFLoader().load(`${import.meta.env.BASE_URL}models/robot.glb`, (gltf) => {
-  gltf.scene.scale.setScalar(140); // the model is ~1.65 units tall and faces +x
+  gltf.scene.scale.setScalar(155); // the model is ~1.35 units tall and faces +x
   robot.add(gltf.scene);
   body.visible = head.visible = false;
 }, undefined, (err) => console.warn("robot model failed to load", err));

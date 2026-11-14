@@ -79,7 +79,8 @@ Lessons worth keeping:
 - Vite + TypeScript + Three.js; the policy runs in the browser with onnxruntime-web
   (`web/public/policy.onnx` + `policy.json`, written by `export_onnx.py`; the menu shows the model name
   and date). English/Korean, sound, camera lock, robots from Blender scripts in `web/tools/blender/`
-  (player `robot.py`, enemies `enemies.py`), a test-chamber floor drawn in `main.ts`, a pause menu (Esc;
+  (player: robot_b, the mint screen cube, from `robot_samples.py`, picked 2026-11-14; other samples and the
+  first robot are in `public/samples/`; enemies `enemies.py`), a test-chamber floor drawn in `main.ts`, a pause menu (Esc;
   the game is blurred while paused), mobile support (tap/hold to move, portrait turns the camera 90 degrees).
 - Netlify Functions + Blobs (`web/netlify/functions/api.mts`): accounts, leaderboard (top 10 players,
   top 3 AI runs), replays. Env vars on Netlify: `SESSION_SECRET`, `REPLAY_KEY` (never write their

@@ -25,7 +25,8 @@ web/                the website (TypeScript + Three.js + onnxruntime-web)
   src/main.ts       3D rendering, controls, AI mode, leaderboard and login screens
   netlify/functions/api.mts   accounts + leaderboard API (Netlify Functions + Netlify Blobs)
   tools/            parity test (Python vs TypeScript), API test, local dev server
-  tools/blender/robot.py  builds the low-poly robot model (public/models/robot.glb)
+  tools/blender/robot_samples.py  builds the player robot samples (robot_b is public/models/robot.glb)
+  tools/blender/robot.py  builds the first robot (now public/samples/robot_original.glb)
   tools/blender/grass_tile.py   builds the low-poly grass ground tile (public/models/grass_tile.glb)
 ```
 
