@@ -67,7 +67,7 @@ class Config:
     height: float = 1000.0
     # champion
     champ_radius: float = 70.0
-    move_speed: float = 360.0
+    move_speed: float = 400.0
     max_hp: float = 600.0
     # Laser: fast straight skillshot, highest damage
     q_speed: float = 2100.0
@@ -94,7 +94,7 @@ class Config:
     mw_cooldown: float = 4.4
     # enemy champions
     cast_time: float = 0.25          # cast animation of every skill
-    enemy_speed: float = 400.0
+    enemy_speed: float = 450.0
     enemy_ring_x: float = 780.0      # enemies stay on this ellipse around the champion,
     enemy_ring_y: float = 400.0      # just inside the edge of the 1800 x 1000 screen
     q_side_angle: float = 0.45       # Laser bot stays within this angle (rad) of straight left/right

@@ -14,8 +14,11 @@ export function renderSpecs(el: HTMLElement) {
   const d = dict().spec;
   const c = Config;
   const row = (label: string, value: string) => `<dt>${label}</dt><dd>${value}</dd>`;
+  // portraits are rendered from the 3D models by tools/portraits.mjs
+  const pic = { you: "robot", q: "laser_bot", xw: "mortar_bot", mw: "plasma_bot" } as Record<string, string>;
   const card = (cls: string, name: string, kind: string, rows: string) =>
-    `<section class="spec ${cls}"><h3><i class="sw ${cls}"></i>${name}</h3><p class="muted small">${kind}</p><dl>${rows}</dl></section>`;
+    `<section class="spec ${cls}"><header><img class="portrait" src="${import.meta.env.BASE_URL}portraits/${pic[cls]}.png" alt="" width="56" height="56">`
+    + `<div><h3>${name}</h3><p class="muted small">${kind}</p></div></header><dl>${rows}</dl></section>`;
   const [names, skills] = [dict().names, dict().skills];
   el.innerHTML = `<h2>${d.title}</h2>`
     + card("you", d.player, d.playerKind,

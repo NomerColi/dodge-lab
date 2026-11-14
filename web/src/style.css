@@ -126,7 +126,14 @@ label.check input { width: auto; margin: 0; accent-color: var(--mint-ink); }
 .spec { padding: 12px 0 10px; border-top: 1px solid var(--line); }
 .spec:first-of-type { border-top: 0; padding-top: 6px; }
 .spec h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: var(--ink); }
-.spec > p { margin: 2px 0 6px; }
+.spec header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.spec header p { margin: 2px 0 0; }
+.portrait { flex: none; width: 56px; height: 56px; border-radius: 12px; background: var(--floor, #1f2928);
+  border: 2px solid var(--line); object-fit: contain; }
+.spec.you .portrait { border-color: var(--mint); }
+.spec.q .portrait { border-color: var(--q); }
+.spec.xw .portrait { border-color: var(--xw); }
+.spec.mw .portrait { border-color: var(--mw); }
 .spec dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
 .spec dt { color: var(--muted); }
 .spec dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }

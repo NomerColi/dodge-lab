@@ -216,15 +216,15 @@ npm run test:api                   # accounts + leaderboard tests
 
 The numbers are this game's own (changed on 2026-11-14 so none of them copy a real MOBA's skill
 values). Since then the game is "Barrage": the bots fire often and each hit is light. On these rules
-SmartDodger averages 46.3 s and the website AI (trained on the first rules) 40.2 s over 50 games.
+SmartDodger averages 57.8 s and the website AI (trained on the first rules) 45.4 s over 50 games (robot speed 400, enemies 450).
 
 - The view is 1800 x 1000 and follows the champion, like a locked camera, so there are no walls.
-  The champion (the robot) has radius 70, speed 360 and 600 HP.
+  The champion (the robot) has radius 70, speed 400 and 600 HP.
 - Enemies level up every 12 s (up to 20) and gain 10 ability haste ("overclock" on the website) per level, up to 100 at
   level 11 (120 s). Cooldowns are divided by 1 + AH / 100. Each enemy's skill reaches rank
   1/2/3/4/5 at level 1/3/5/7/9. The web game shows the level on each enemy, the current ranks,
   damage and cooldowns in the HUD, and a banner on every level-up.
-- Three enemies, the Laser bot, the Mortar bot and the Plasma bot, walk around near the edge of the screen at speed 400 (the Laser bot
+- Three enemies, the Laser bot, the Mortar bot and the Plasma bot, walk around near the edge of the screen at speed 450 (the Laser bot
   stays to the left or right, at long range). They are faster than the robot (360) on purpose: at 330,
   just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
   comes out of its caster. Cooldowns by rank: Laser 2.4/2.2/2.0/1.8/1.6 s, Mortar 5.2/4.8/4.4/4.0/4.0 s,
