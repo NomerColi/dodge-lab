@@ -60,12 +60,16 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 | Clone of old dodger + PPO 2M (`runs/bc_ppo`) | 59.3 s | 99 |
 | `SmartDodger` (same limits as the AI) | 68.3 s | 28 |
 | Clone of SmartDodger + PPO (`runs/bc_smart_ppo`), saw the level | 70.1 s | 34 |
-| Same without the level (`runs/bc_nolevel_ppo`), **website model** | 66.7 s | 32 |
+| Same without the level (`runs/bc_nolevel_ppo`) | 66.7 s | 32 |
+| Barrage rules: clone + PPO 3M (`runs/bc_barrage_ppo`), **website model** | 61.5 s (SmartDodger 57.8) | 90 |
 
 No-level retrain (2026-11-13): `runs/bc_nolevel` 65.5 s, `runs/bc_nolevel_ppo` (500k checkpoint) 66.7 s on
 the 50 eval games and 64.5 s on 100 new games, vs 65.5 s for `bc_smart_ppo` on new games: no real loss.
 Older models can't be scored by `evaluate.py` any more (they expect the level). Cho approved the swap on 2026-11-13: the
-website model is now `bc_nolevel_ppo` (`policy.json` has `"sees_level": false`; without it the level is fed).
+website model became `bc_nolevel_ppo` (`policy.json` has `"sees_level": false`; without it the level is fed).
+Barrage retrain (2026-11-14, Cho approved the swap): `bc_barrage` (300 SmartDodger games) 50.7 s, `bc_barrage_ppo`
+(3M PPO, busy 0.3, critic warmup) 61.5 s on the 50 eval games and 60.2 s on 100 new games (SmartDodger 60.5 s).
+The 2M checkpoint led on the eval games (63.5) but fell to 58.9 on new ones. Rows above this were on the old rules.
 
 Lessons worth keeping:
 - The old dodger planned from its delayed view as if no time had passed; fixing that (SmartDodger)
@@ -102,10 +106,13 @@ Lessons worth keeping:
   (cooldowns x0.4 = 2.5x the shots, damage x0.5, folded into the tables in game.py/game.ts) and had
   the leaderboards cleared: scores now live under the `v2/` prefix in Blobs (old keys unused), and
   replays recorded under older rules (different `rules` hash) can't be scored. On these rules:
-  SmartDodger 57.8 s, website AI `bc_nolevel_ppo` 45.4 s (trained on the old rules; not retrained yet).
+  SmartDodger 57.8 s; old AI `bc_nolevel_ppo` 45.4 s, retrained `bc_barrage_ppo` 61.5 s (website model).
   Robot speed 400 (Cho) with enemies at 450: at equal speed, holding one direction survived 84 s.
 - Menu (2026-11-14): a "Robots" spec sheet left of the menu (`web/src/specs.ts`, numbers read from game.ts), hidden
   at 701-1279 px widths, below the menu on phones.
+- Settings window (gear on the menu and in pause, 2026-11-14): sound on/off, volume, hit effects full/subtle/off,
+  screen edge flash, camera, enemy name tags, language; kept in localStorage (`dodge-prefs`, `dodge-volume`).
+- Hit feedback (2026-11-14): robot tint + recoil + red hitbox ring, edge vignette on laser/mortar hits, clank sound.
 - Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
   1000 / 400 / 200. Custom games are saved for training but never go on the leaderboard.
 

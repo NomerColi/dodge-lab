@@ -164,12 +164,39 @@ Retrained the same way as `bc_smart_ppo` (clone of SmartDodger, then PPO with th
 | For comparison, with the level: `runs/bc_smart_ppo` | 70.1 s | 65.5 s | 34 |
 
 So hiding the level costs nothing measurable on new games (64.5 s vs 65.5 s, each +-1.4 s).
-The website model is `runs/bc_nolevel_ppo` since 2026-11-13 (30 browser games with `tools/ai-eval.ts`: 68.1 s).
+`runs/bc_nolevel_ppo` was the website model from 2026-11-13 to 2026-11-14 (30 browser games: 68.1 s on the first rules).
 
 ```bash
 python bc.py --fake-scripted 200 --teacher smart --name bc_nolevel
 python train.py --name bc_nolevel_ppo --init runs/bc_nolevel/model.zip --steps 1000000 --envs 32 \
     --threads 4 --lr 1e-4 --log-std -2 --critic-warmup 300000 --save-every 250000
+```
+
+### Retrained for the Barrage rules (2026-11-14)
+
+After the rules changed (Barrage, robot speed 400, enemies 450), the same recipe on the new game, with
+300 SmartDodger games and 30% busy training games:
+
+| Agent (Barrage rules) | 50 eval games | 100 new games (seeds 20000+) | Clicks/min |
+|---|---|---|---|
+| Old website model `runs/bc_nolevel_ppo` (first rules) | 45.4 s | 44.9 s | 72 |
+| SmartDodger (teacher) | 57.8 s | 60.5 s | 69 |
+| Clone, 1 epoch (`runs/bc_barrage_e1`) | 21.7 s | | 59 |
+| Clone, 30 epochs (`runs/bc_barrage`) | 50.7 s | | 83 |
+| Clone + PPO 2M (best on the eval games) | 63.5 s | 58.9 s | 92 |
+| Clone + PPO 3M (`runs/bc_barrage_ppo`, **website model**) | 61.5 s | 60.2 s | 90 |
+
+PPO adds about 10 s to the clone here (the clone is further from its teacher than before). The website
+model is `runs/bc_barrage_ppo` since 2026-11-14 (20 browser games with `tools/ai-eval.ts`: 63.4 s).
+
+```bash
+python bc.py --fake-scripted 300 --teacher smart --name bc_barrage
+python train.py --name bc_barrage_ppo --init runs/bc_barrage/model.zip --steps 3000000 --envs 32 --threads 4 \
+    --critic-warmup 300000 --log-std -2 --lr 1e-4 --busy 0.3 --save-every 500000
+python bc.py --fake-scripted 300 --teacher smart --name bc_barrage_e1 --epochs 1
+python export_onnx.py --model runs/bc_barrage_ppo/model.zip
+python export_stages.py --early runs/bc_barrage_e1/model.zip --clone runs/bc_barrage/model.zip \
+    --final runs/bc_barrage_ppo/model.zip
 ```
 
 ### Training stages on the website
@@ -216,7 +243,7 @@ npm run test:api                   # accounts + leaderboard tests
 
 The numbers are this game's own (changed on 2026-11-14 so none of them copy a real MOBA's skill
 values). Since then the game is "Barrage": the bots fire often and each hit is light. On these rules
-SmartDodger averages 57.8 s and the website AI (trained on the first rules) 45.4 s over 50 games (robot speed 400, enemies 450).
+SmartDodger averages 57.8 s and the website AI (`bc_barrage_ppo`, retrained on these rules) 61.5 s over 50 games (robot speed 400, enemies 450).
 
 - The view is 1800 x 1000 and follows the champion, like a locked camera, so there are no walls.
   The champion (the robot) has radius 70, speed 400 and 600 HP.
