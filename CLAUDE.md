@@ -93,7 +93,11 @@ Lessons worth keeping:
   top 3 AI runs), replays. Env vars on Netlify: `SESSION_SECRET`, `REPLAY_KEY` (never write their
   values anywhere).
 - Anti-cheat: every human game uploads its seed and accepted clicks; the server replays it and the
-  replayed time is what the leaderboard uses (one use per replay).
+  replayed time is what the leaderboard uses (one use per replay). Since 2026-11-14 (Cho's security review):
+  ranked games need a server seed ticket (`/api/seed`, HMAC-signed, one use, 30 min, not before the game's
+  length), AI scores are replays re-checked on the server (`replay.ai`, clicks replayed with noise), rate
+  limits per IP (Blobs store `rate`), no default `SESSION_SECRET`, 8-char passwords for new accounts, and
+  the export key goes in the `x-replay-key` header. A bot playing on a fresh seed still can't be told apart.
 - 2026-11-14 (Cho): "Lab" look with mint (#3ddbb1) as the brand color, Archivo at normal width, line icons
   instead of emojis, a mint-ring favicon. Enemies are robots: Laser bot (Laser), Mortar bot (Mortar),
   Plasma bot (Plasma pool), formerly Archer/Arrow, Mage/Meteor, Witch/Poison pool (rules unchanged).

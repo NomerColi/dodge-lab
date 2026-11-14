@@ -643,15 +643,27 @@ const touchScreen = window.matchMedia("(pointer: coarse)").matches;
 if (touchScreen) camLocked = true;
 $("stop-btn").addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); stopMoving(); });
 
+// ranked games use a one-use seed from the server (so nobody can hunt for an easy seed offline).
+// One is fetched ahead of time so a game can start at once; without one the game still runs,
+// it just isn't ranked.
+let seedTicket: { seed: number; ticket: string; at: number } | null = null;
+function fetchSeed() {
+  api("seed").then((t: { seed: number; ticket: string }) => { seedTicket = { ...t, at: Date.now() }; }).catch(() => {});
+}
+fetchSeed();
+
 // ---------- loop ----------
 function start(m: Mode, rules: CustomRules | null = custom) {
   mode = m;
   custom = rules;
   for (const mesh of skillMeshes.values()) scene.remove(mesh);
   skillMeshes.clear();
-  const seed = (Math.random() * 2 ** 31) >>> 0;
+  const ranked = !custom && (m === "human" || stage === "final");
+  const t = ranked && seedTicket && Date.now() - seedTicket.at < 25 * 60 * 1000 ? seedTicket : null;
+  if (ranked) { seedTicket = null; fetchSeed(); }
+  const seed = t ? t.seed : (Math.random() * 2 ** 31) >>> 0;
   game = new Game(seed, rulesFor(custom));
-  recorder = new Recorder(game, seed, custom);
+  recorder = new Recorder(game, seed, custom, t?.ticket, m === "ai");
   view = new DelayedView();
   view.push(game.snapshot());
   prevChamp = { x: game.champ.x, y: game.champ.y };
@@ -719,7 +731,8 @@ function updateLevels(g: Game) {
 async function tick() {
   const g = game!;
   if (mode === "ai" && session) {
-    applyAction(g, await aiAction(g));
+    const rec = recorder;
+    applyAction(g, await aiAction(g), true, (dx, dy, dur) => rec?.recordAi(dx, dy, dur));
   } else if (holding && mouse && g.canClick() && g.champ.sinceClick >= 0.1) {
     const p = screenToGame(mouse);
     if (p) humanClick(p);
@@ -1257,13 +1270,19 @@ function saveScore(m: Mode, time: number) {
   if (m === "ai" && stage !== "final") return; // earlier training stages stay off the leaderboard
   saveLocal(m, time);
   if (m === "ai") {
-    api("score", { mode: "ai", time }).catch(() => {});
+    if (recorder?.replay.ticket) api("score", { mode: "ai", replay: recorder.replay }).catch(() => {});
     return;
   }
   pendingTime = time;
   // every human game is saved (seed + clicks) for training the AI by imitation
   replayUpload = api("replay", { replay: recorder!.replay, time, token: account.token });
   replayUpload.catch(() => {});
+  if (!recorder!.replay.ticket) { // no server seed (offline when the game started): not ranked
+    $("save-box").classList.remove("hidden");
+    $("auth-form").classList.add("hidden");
+    $("save-msg").textContent = t("unranked");
+    return;
+  }
   if (account.token) {
     $("save-box").classList.remove("hidden");
     $("auth-form").classList.add("hidden");

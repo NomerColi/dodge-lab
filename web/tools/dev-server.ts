@@ -8,6 +8,7 @@ mkdirSync(".blobs", { recursive: true });
 const token = "local-dev";
 const blobs = new BlobsServer({ directory: ".blobs", token, port: 0 });
 const { port } = await blobs.start();
+process.env.SESSION_SECRET ??= "local-test-secret";
 process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({
   edgeURL: `http://localhost:${port}`, uncachedEdgeURL: `http://localhost:${port}`, siteID: "local", token,
 })).toString("base64");

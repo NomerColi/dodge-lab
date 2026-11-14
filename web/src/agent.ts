@@ -91,15 +91,18 @@ export class DelayedView {
 }
 
 // Same rules as DodgeEnv.apply_action: turn 4 network outputs into a click (or nothing).
-export function applyAction(game: Game, action: ArrayLike<number>, noisy = true): boolean {
+// onClick (optional) hears each click the game took, before the noise, so it can be recorded
+export function applyAction(game: Game, action: ArrayLike<number>, noisy = true,
+  onClick?: (dx: number, dy: number, duration: number) => void): boolean {
   const [dx, dy, durRaw, abort] = Array.from(action);
   const dur = durationFromAction(Math.max(Math.min(durRaw, 1), -1), game.cfg);
   const wants = Math.hypot(dx, dy) >= 0.2;
-  if (game.champ.moveLeft <= 0) {
-    return wants ? game.click(dx, dy, dur, noisy) : false;
-  }
-  if (abort > 0) {
-    return game.click(wants ? dx : 0, wants ? dy : 0, dur, noisy);
-  }
+  const click = (x: number, y: number) => {
+    const ok = game.click(x, y, dur, noisy);
+    if (ok) onClick?.(x, y, dur);
+    return ok;
+  };
+  if (game.champ.moveLeft <= 0) return wants ? click(dx, dy) : false;
+  if (abort > 0) return click(wants ? dx : 0, wants ? dy : 0);
   return false;
 }

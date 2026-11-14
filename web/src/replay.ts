@@ -9,7 +9,9 @@ import { Config, Game, type GameConfig } from "./game";
 export type ReplayClick = [number, number, number, number];
 // custom games (web menu) also save their settings; normal games leave `custom` out
 export type CustomRules = { maxHp: number; moveSpeed: number; ahFixed: number };
-export type Replay = { v: 1; seed: number; clicks: ReplayClick[]; custom?: CustomRules };
+// ticket: the server's signed seed ticket (ranked games); ai: recorded from the AI, whose clicks
+// get the game's aim and duration noise, so they are replayed with noise on
+export type Replay = { v: 1; seed: number; clicks: ReplayClick[]; custom?: CustomRules; ticket?: string; ai?: true };
 
 export const CUSTOM_LIMITS = { maxHp: [50, 5000], moveSpeed: [100, 1000], ahFixed: [0, 500] } as const;
 
@@ -28,8 +30,14 @@ const MAX_TICKS = Math.ceil(Config.maxTime / Config.dt) + 1;
 
 export class Recorder {
   replay: Replay;
-  constructor(public game: Game, seed: number, custom?: CustomRules | null) {
+  constructor(public game: Game, seed: number, custom?: CustomRules | null, ticket?: string, ai = false) {
     this.replay = custom ? { v: 1, seed, clicks: [], custom } : { v: 1, seed, clicks: [] };
+    if (ticket) this.replay.ticket = ticket;
+    if (ai) this.replay.ai = true;
+  }
+  // an AI click that the game took: recorded as the network asked for it (before the noise)
+  recordAi(dx: number, dy: number, duration: number) {
+    this.replay.clicks.push([Math.round(this.game.time / this.game.cfg.dt), dx, dy, duration]);
   }
   // a human click, without the AI's click noise; recorded only if the game took it
   click(dx: number, dy: number, duration: number): boolean {
@@ -45,6 +53,8 @@ export function validReplay(r: unknown): r is Replay {
   if (!x || x.v !== 1 || !Number.isInteger(x.seed) || x.seed < 0 || x.seed >= 2 ** 32 || !Array.isArray(x.clicks)) return false;
   if (x.clicks.length > MAX_TICKS) return false;
   if (x.custom !== undefined && !validCustom(x.custom)) return false;
+  if (x.ticket !== undefined && (typeof x.ticket !== "string" || x.ticket.length > 200)) return false;
+  if (x.ai !== undefined && x.ai !== true) return false;
   let last = 0;
   for (const c of x.clicks) {
     if (!Array.isArray(c) || c.length !== 4 || !c.every(Number.isFinite)) return false;
@@ -61,7 +71,7 @@ export function replayGame(r: Replay): Game {
   for (let tick = 0; !g.done && tick < MAX_TICKS; tick++) {
     while (i < r.clicks.length && r.clicks[i][0] === tick) {
       const [, dx, dy, dur] = r.clicks[i++];
-      g.click(dx, dy, dur, false);
+      g.click(dx, dy, dur, r.ai === true);
     }
     g.step();
   }

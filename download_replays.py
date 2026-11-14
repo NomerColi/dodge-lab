@@ -22,8 +22,10 @@ def main():
 
     replays, after = [], ""
     while True:
-        q = urllib.parse.urlencode({"key": args.key, "after": after})
-        with urllib.request.urlopen(f"{args.site}/api/replays?{q}") as r:
+        q = urllib.parse.urlencode({"after": after})
+        # the key goes in a header so it stays out of URLs and server logs
+        req = urllib.request.Request(f"{args.site}/api/replays?{q}", headers={"x-replay-key": args.key or ""})
+        with urllib.request.urlopen(req) as r:
             page = json.load(r)
         replays += page["replays"]
         if not page["next"]:

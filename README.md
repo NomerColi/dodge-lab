@@ -61,7 +61,12 @@ practises the fast late-game skills without first surviving the early levels. 32
 
 Every human game on the website is saved as its seed plus the player's clicks (`web/src/replay.ts`).
 The server replays each game with the same simulator, and the replayed time is what goes on the
-leaderboard, so scores can't be faked. To use the games as training data:
+leaderboard, so scores can't be faked. Ranked games (players and the AI) must be played on a seed
+the server handed out (`GET /api/seed`: a signed ticket that counts once, expires after 30 minutes,
+and can't be cashed in sooner than the game took), so nobody can search offline for an easy seed.
+The AI's scores come with its replay too (its clicks are replayed with the same noise). Logins,
+signups, seeds and replay uploads are rate limited per IP, and the API refuses to run without
+`SESSION_SECRET`. New accounts need an 8-character password. To use the games as training data:
 
 ```bash
 python download_replays.py --key YOUR_KEY --out data/replays.json   # needs REPLAY_KEY set on Netlify
