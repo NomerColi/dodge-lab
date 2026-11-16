@@ -3,6 +3,7 @@
 Context for Claude working in this folder. This is Cho's (GitHub NomerColi) final project for CS 4210
 Machine Learning, Section 02 (Fall 2026). README.md has the run commands and the full
 results tables; this file has the background, the decisions behind the design and how the work is done.
+final.md is the full project history, start to finish (keep it updated with each piece of work).
 
 ## What it is
 
@@ -114,8 +115,17 @@ Lessons worth keeping:
   Robot speed 400 (Cho) with enemies at 450: at equal speed, holding one direction survived 84 s.
 - Menu (2026-11-14): a "Robots" spec sheet left of the menu (`web/src/specs.ts`, numbers read from game.ts), hidden
   at 701-1279 px widths, below the menu on phones.
-- Settings window (gear on the menu and in pause, 2026-11-14): sound on/off, volume, hit effects full/subtle/off,
-  screen edge flash, camera, enemy name tags, language; kept in localStorage (`dodge-prefs`, `dodge-volume`).
+- Settings window (gear on the menu and in pause, 2026-11-14): sound effects on/off, effects volume, music on/off,
+  music volume, hit effects full/subtle/off, screen edge flash, camera (hidden on touch screens), enemy name tags,
+  language; kept in localStorage (`dodge-prefs`, `dodge-volume`, `dodge-muted`, `dodge-music`, `dodge-music-vol`).
+- Music (2026-11-14, `web/src/music.ts`): synthesized like the effects, no files. Menu: calm A-minor loop at 84 BPM.
+  Game: 128 BPM loop that adds hi-hats (level 3), claps and a brighter bass (5) and 16th-note arpeggios (8). Ducks on
+  pause, crossfades menu/game, starts on the first click or key (browser rule). The in-game speaker button mutes
+  effects and music together.
+- Credit line "A 3D dodging simulation game by Yunjae Cho · CS 4210 Machine Learning" along the bottom of the
+  screen while the main menu shows (hidden on small screens, where it sits inside the menu instead).
+- Small fixes 2026-11-14: user ID hidden on the menu profile card, pause buttons in one column, enemy info moved
+  off the menu (the Robots panel has it), no move click on the map after quitting to the menu.
 - Hit feedback (2026-11-14): robot tint + recoil + red hitbox ring, edge vignette on laser/mortar hits, clank sound.
 - Custom game: robot HP 50-5000, speed 100-1000, fixed enemy AH 0-500; "Busy practice" fills in
   1000 / 400 / 200. Custom games are saved for training but never go on the leaderboard.
@@ -130,25 +140,36 @@ Until enough player games exist, `bc.py --fake-scripted 200 --teacher smart` sta
 
 ## How work is done here
 
-- This folder on Cho's Mac (`~/Documents/Classes/2026 Fall/CS 4210/Final`) is the working copy and a
-  clone of the private repo github.com/NomerColi/dodge-lab (renamed from teemo-dodge) (branch main). Cho doesn't want to
-  `git pull`: Claude edits files here directly and commits here, then the same commit is pushed to GitHub.
-  Commit as `git -c user.name=NomerColi -c user.email=nomercoli@gmail.com commit`.
-- Claude in a cloud session reaches this folder through the Cowork VM, which can't reach GitHub. Pushing
-  then goes: `git bundle create up.bundle <last-pushed>..main` here, copy it to the cloud, fetch it there,
-  `git push origin main`, delete the bundle, and `git update-ref refs/remotes/origin/main <sha>` here.
+- This folder on Cho's Mac (`~/Documents/Classes/2026 Fall/CS 4210/Final`) is a clone of the private repo
+  github.com/NomerColi/dodge-lab (renamed from teemo-dodge) (branch main). Cho doesn't want to `git pull`:
+  Claude keeps this folder in sync. Commit as `git -c user.name=NomerColi -c user.email=nomercoli@gmail.com commit`.
+- Current flow (since mid-November): Claude commits in its cloud copy, pushes to GitHub, then sends the new
+  commits here as a git bundle (base64 through the shared project folder), fetches it into
+  `refs/remotes/origin/main` and fast-forwards main. The Mac side can't reach GitHub. (Older flow, still valid:
+  commit here, bundle `<last-pushed>..main` to the cloud, push from there, `git update-ref refs/remotes/origin/main`.)
   Deleting files (git lock files included) needs Cho's delete permission for the folder.
 - Every push to GitHub main auto-deploys to Netlify within about a minute.
 - Ask Cho before swapping the website's AI model or anything else irreversible.
+- Cho's Final Project thread stays open until at least 2026-12-12.
 - Checks before committing: `pytest -q tests`; in `web/`: `npm run build`, `npm run -s test:api`, and
   after rule changes `python3 web/tools/parity_trace.py && npm run -s parity`; `npx tsx tools/ai-eval.ts`
   plays the AI in a browser.
 - Training on the 4-CPU cloud box: `--envs 32 --threads 4` (~3000 steps/s). Cho runs notebooks in Colab or
   locally (Mac venv `~/ml-env`); `code_claude<N>.ipynb` is the naming for Claude-written notebook versions.
 
+## Course deliverables (outside this repo, in the shared project folder `CS 4210/Final Project/`)
+
+- Proposal (one page, "Applied project", written purely as a plan): `Cho_Yunjae_final_project_proposal.pdf`
+  from `proposal_source.py`; older versions `_v1`-`_v3`.
+- Intermediate progress report (due 2026-11-13, rewritten 2026-11-14): `Cho_Yunjae_progress_report.pdf` from
+  `progress_report_source.py` (2 pages, 11 pt, 1-inch margins, two large screenshot pairs from `report_shots/`,
+  observation-feature table 9 + 3x6 + 16x13 = 235, clickable site link). Cho's rules: it is the FIRST report
+  showing the implementation, so never mention an earlier report or rule changes; no title or name line.
+
 ## Open ideas (not started)
 
 - A "shooter" model that controls the enemy casters, trained against the dodger in turns, so either side
   can be AI or human on the site (needs its own leaderboard).
 - LSTM policy (RecurrentPPO), image/CNN agent on a 64x64 top-down view, a public AI ladder.
+- Imitation learning from real players once enough good replays exist (stage 1 with human games).
 - Unanswered question to Cho: Plasma pool often lands far from the robot; aim it at the robot instead? Not changed.
