@@ -88,7 +88,7 @@ npm run dev            # game + leaderboard API at http://localhost:5173
 | **Inference / demo**: website | `web/src/main.ts` (3D game, UI), `web/src/game.ts` (game port), `web/src/agent.ts` (runs the ONNX policy) |
 | Leaderboard and anti-cheat server | `web/netlify/functions/api.mts` |
 | Download player replays | `download_replays.py` (needs the site's replay key) |
-| Trained models | `runs/<name>/model.zip` (website model: `runs/bc_barrage_ppo`). `runs/bc_players_ppo` is not in the repo; `compare.py` skips models it can't find |
+| Trained models | `runs/<name>/model.zip` (website model: `runs/bc_barrage_ppo`). |
 | Notebook walkthrough of the whole pipeline | `code_claude2.ipynb` |
 | Tests | `tests/` (Python), `web/tools/parity.ts` (Python and TypeScript games match tick by tick), `web/tools/api-test.ts` |
 

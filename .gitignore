@@ -28,3 +28,6 @@ data/
 !runs/bc_players/
 !runs/bc_players_ppo/
 runs/*/model_*
+
+# Claude Code working notes (kept locally, not part of the submission)
+CLAUDE.md
