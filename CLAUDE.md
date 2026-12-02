@@ -1,8 +1,10 @@
 # CLAUDE.md: Dodge Lab
 
 Context for Claude working in this folder. This is Cho's (GitHub NomerColi) final project for CS 4210
-Machine Learning, Section 02 (Fall 2026). README.md has the run commands and the full
-results tables; this file has the background, the decisions behind the design and how the work is done.
+Machine Learning, Section 02 (Fall 2026). README.md is the short, grader-facing overview (how to run,
+dependencies, where the code is, the pipeline); docs/EXPERIMENTS.md has every training run with its command and
+result; this file has the background, the decisions behind the design and how the work is done.
+The repo is PUBLIC since 2026-12-02 (submitted as the course's GitHub deliverable): never commit secrets.
 final.md is the full project history, start to finish (keep it updated with each piece of work).
 
 ## What it is
@@ -155,7 +157,8 @@ Until enough player games exist, `bc.py --fake-scripted 200 --teacher smart` sta
   after rule changes `python3 web/tools/parity_trace.py && npm run -s parity`; `npx tsx tools/ai-eval.ts`
   plays the AI in a browser.
 - Training on the 4-CPU cloud box: `--envs 32 --threads 4` (~3000 steps/s). Cho runs notebooks in Colab or
-  locally (Mac venv `~/ml-env`); `code_claude<N>.ipynb` is the naming for Claude-written notebook versions.
+  locally (Mac venv `~/ml-env`); `code_claude<N>.ipynb` is the naming for Claude-written notebook versions (current: `code_claude2.ipynb`,
+  the whole pipeline; `code_claude1.ipynb` was removed from the repo, it is in git history).
 
 ## Course deliverables (outside this repo, in the shared project folder `CS 4210/Final Project/`)
 

@@ -341,7 +341,25 @@ screen on the main menu.
   - `npx tsx tools/ai-eval.ts` plays the AI on the TypeScript game.
 - **Secrets:** `SESSION_SECRET` and `REPLAY_KEY` live only in Netlify's environment settings.
 
-## 13. Open items and ideas
+## 13. GitHub submission (2026-12-02)
+
+- The course asked for a GitHub link with the code and a short README: how to run it, the dependencies, and where
+  the training, inference and demo code is. Grading covers completeness, a correct pipeline, organization,
+  reproducibility, and explanation.
+- Cho made github.com/NomerColi/dodge-lab public. The history was checked first and holds no secrets.
+- The README was rewritten for graders:
+  - a results summary
+  - a quick start
+  - the dependencies
+  - an annotated file map that marks the training, inference and demo code
+  - the pipeline step by step
+  - the exact commands that rebuild the website model
+- The long experiment log moved to `docs/EXPERIMENTS.md`, and its outdated lines were fixed.
+- A new notebook, `code_claude2.ipynb`, runs the whole current pipeline: environment, baselines, behavior
+  cloning, PPO, evaluation and ONNX export. It does a short run by default, or the full one with `FULL = True`.
+  The old notebook `code_claude1.ipynb`, which only did PPO from scratch, was removed.
+
+## 14. Open items and ideas
 
 - **Unanswered question:** the Plasma pool often lands far from the robot. Should it aim at the robot? Not
   changed.
