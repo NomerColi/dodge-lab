@@ -1,10 +1,10 @@
 # CLAUDE.md: Dodge Lab
 
 Context for Claude working in this folder. This is Cho's (GitHub NomerColi) final project for CS 4210
-Machine Learning, Section 02 (Fall 2026). README.md is the short, grader-facing overview (how to run,
-dependencies, where the code is, the pipeline); docs/EXPERIMENTS.md has every training run with its command and
-result; this file has the background, the decisions behind the design and how the work is done.
+Machine Learning, Section 02 (Fall 2026). README.md is the short course README (run commands, requirements, code map, stage 3 table);
+docs/DEVLOG.md (the old README) has the full dated results log; this file has the background, the decisions behind the design and how the work is done.
 The repo is PUBLIC since 2026-12-02 (submitted as the course's GitHub deliverable): never commit secrets.
+Commits carry NO Claude co-author/session trailers (Cho's request 2026-12-02; history was rewritten to remove them).
 final.md is the full project history, start to finish (keep it updated with each piece of work).
 
 ## What it is
@@ -32,7 +32,7 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 - Enemies gain a level every 12 s (max 20); skills rank up at levels 1/3/5/7/9, and ability haste (shown on
   the site as "Overclock" with a %, Cho's request 2026-11-14; still `ah`/`ability_haste` in code) grows
   10 per level up to 100 (cooldowns / (1 + AH/100)). On 2026-11-14 Cho had every wiki-derived value
-  changed to the game's own numbers (README "Game rules"), including speed 370 -> 360; SmartDodger now 62.2 s.
+  changed to the game's own numbers (docs/DEVLOG.md "Game rules"), including speed 370 -> 360; SmartDodger now 62.2 s.
   See the Barrage note under Website for the current numbers.
 - Click = direction + duration (distance / speed), like a MOBA right-click. Hold to keep moving toward
   the cursor; S (or the Stop button on phones) stops.
@@ -52,7 +52,7 @@ design and the experiments, not hand-written algorithms (so SB3 is fine).
 - Honest caveat (Cho's wording): it is "humans vs. an agent with human-like reaction and click limits",
   not a perfectly fair comparison, because the AI reads exact numbers instead of watching the screen.
 
-## Results so far (50 eval games, deterministic; more in README)
+## Results so far (50 eval games, deterministic; more in docs/DEVLOG.md; final stage 3 table in README)
 
 | Agent | Mean survival | Clicks/min |
 |---|---|---|
@@ -73,6 +73,10 @@ website model became `bc_nolevel_ppo` (`policy.json` has `"sees_level": false`; 
 Barrage retrain (2026-11-14, Cho approved the swap): `bc_barrage` (300 SmartDodger games) 50.7 s, `bc_barrage_ppo`
 (3M PPO, busy 0.3, critic warmup) 61.5 s on the 50 eval games and 60.2 s on 100 new games (SmartDodger 60.5 s).
 The 2M checkpoint led on the eval games (63.5) but fell to 58.9 on new ones. Rows above this were on the old rules.
+
+Stage 3 (2026-11-18, `compare.py`, 100 new games, current rules): scratch PPO 6M 43.0 s, + curriculum 37.3 s,
+clone 53.6 s, clone + PPO 63.8 s, SmartDodger 58.6 s, 18 player games 28.9 s, their clone 25.0 s (+PPO 42.2 s).
+The Mac now has a project `.venv` (Python 3.12, built from ~/openai-env's 3.12) with requirements.txt.
 
 Lessons worth keeping:
 - The old dodger planned from its delayed view as if no time had passed; fixing that (SmartDodger)

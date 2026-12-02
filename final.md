@@ -8,7 +8,7 @@ Final project for CS 4210 Machine Learning (Section 02, Fall 2026), by Yunjae Ch
 This file records everything that was done on the project, in order: the idea, every design decision and the reason
 behind it, each training run and its result, the website features, the security work and the course deliverables.
 
-- README.md has the run commands and full result tables.
+- README.md has the run commands, requirements, code map and the stage 3 results; docs/DEVLOG.md has the full dated result tables.
 - CLAUDE.md is the short working context for Claude.
 
 All dates are 2026. Numbers are mean survival time unless stated otherwise.
@@ -341,25 +341,7 @@ screen on the main menu.
   - `npx tsx tools/ai-eval.ts` plays the AI on the TypeScript game.
 - **Secrets:** `SESSION_SECRET` and `REPLAY_KEY` live only in Netlify's environment settings.
 
-## 13. GitHub submission (2026-12-02)
-
-- The course asked for a GitHub link with the code and a short README: how to run it, the dependencies, and where
-  the training, inference and demo code is. Grading covers completeness, a correct pipeline, organization,
-  reproducibility, and explanation.
-- Cho made github.com/NomerColi/dodge-lab public. The history was checked first and holds no secrets.
-- The README was rewritten for graders:
-  - a results summary
-  - a quick start
-  - the dependencies
-  - an annotated file map that marks the training, inference and demo code
-  - the pipeline step by step
-  - the exact commands that rebuild the website model
-- The long experiment log moved to `docs/EXPERIMENTS.md`, and its outdated lines were fixed.
-- A new notebook, `code_claude2.ipynb`, runs the whole current pipeline: environment, baselines, behavior
-  cloning, PPO, evaluation and ONNX export. It does a short run by default, or the full one with `FULL = True`.
-  The old notebook `code_claude1.ipynb`, which only did PPO from scratch, was removed.
-
-## 14. Open items and ideas
+## 13. Open items and ideas
 
 - **Unanswered question:** the Plasma pool often lands far from the robot. Should it aim at the robot? Not
   changed.
@@ -370,3 +352,33 @@ screen on the main menu.
 - **Saved for later:** an LSTM policy (RecurrentPPO), an image-based CNN agent on a 64×64 top-down view, and a
   public AI ladder.
 - **Final project deadline:** this thread stays open until at least 2026-12-12.
+
+## 14. Stage 3: the clean comparison (2026-11-18)
+
+- `compare.py` plays every agent on the same 50 eval games (seeds 10000+) and 100 new games (20000+) under
+  the current Barrage rules, with human-likeness stats (clicks/min, walk per click, time standing still).
+  Results in `results/compare.csv` and the README.
+- New runs on the current rules: `runs/barrage_scratch` (PPO from scratch, 6M, busy 0.3) 43.0 s on new games,
+  `runs/barrage_curriculum` (same + curriculum 20) 37.3 s. Clone 53.6 s, clone + PPO (website model) 63.8 s,
+  SmartDodger 58.6 s (each game now gets a fresh SmartDodger, so its random tie-breaks don't carry over).
+- PPO from scratch never stands still (0.2%) and walks long moves; the cloned agents stand still about half
+  the time like their teacher.
+- Real players: 58 replays downloaded, 18 ranked games on the current rules (28.9 s mean). A clone of them
+  (`runs/bc_players`) 25.0 s, plus PPO 3M (`runs/bc_players_ppo`) 42.2 s: too little human data to help.
+- README rewritten as the short course README; the old one is `docs/DEVLOG.md`.
+
+## 15. GitHub submission (2026-12-02)
+
+- The course asked for a GitHub link with the code and a short README (how to run, dependencies, where the
+  training, inference and demo code is), graded on completeness, a correct pipeline, organization,
+  reproducibility, and explanation.
+- Cho made github.com/NomerColi/dodge-lab public. The history was checked first and holds no secrets.
+- At Cho's request, the Claude co-author lines were removed from every commit message, so GitHub shows only
+  NomerColi. The history was rewritten and force-pushed; the files are unchanged.
+- The stage 3 work from the code session (section 14) was merged in: `compare.py`, `results/compare.csv`, the
+  new runs and the short README.
+- A notebook, `code_claude2.ipynb`, runs the current pipeline: environment, baselines, behavior cloning, PPO,
+  evaluation and ONNX export. It does a short run by default, or the full one with `FULL = True`. The old
+  `code_claude1.ipynb`, which only did PPO from scratch, was removed.
+- A fresh clone was checked on Python 3.13: 15 tests pass, the website model scores 61.35 s on the 50 eval games
+  (as in the table), the notebook runs end to end, and the website builds with 37 API tests passing.

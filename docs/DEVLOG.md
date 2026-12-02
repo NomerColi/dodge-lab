@@ -1,11 +1,40 @@
-# Experiment log
+# Dodge Lab: development log
 
-Every training run behind the website AI, in order, with the commands to repeat it. The short version is in the
-[README](../README.md); the project's full history is in [final.md](../final.md). Numbers are mean survival time
-over the same 50 evaluation games (seeds 10000-10049, deterministic actions) unless a column says otherwise;
-"100 new games" means seeds 20000-20099, which were never used to pick a checkpoint.
+The full, dated research log (every rule change, run and result along the way). Numbers in older
+sections were measured on the rules of that time; the current rules and final results are in the
+[README](../README.md).
 
-## First PPO runs
+CS 4210 final project. A reinforcement learning agent learns to dodge MOBA-style skills
+(Laser, Mortar, Plasma pool) under human-like constraints, and a web game lets people play the same game
+and compare themselves to the AI on a leaderboard. The constraints make the AI play more like a person,
+but it is not a fully fair human comparison (see "What the AI still gets for free" below).
+
+## Folder layout
+
+```
+dodge/              Python game + training environment
+  rng.py            seeded random numbers (same algorithm as the web game)
+  game.py           2D simulator: champion, the three skills, collisions, difficulty ramp
+  env.py            Gymnasium env: 4-number action, reaction delay, click limits, rewards
+  policy.py         network: shared projectile encoder + max/mean pooling (OpenAI Five style)
+  baselines.py      random agent and hand-coded dodgers (simple and SmartDodger)
+train.py            PPO training (Stable-Baselines3 / PyTorch)
+evaluate.py         plays many games and reports survival time, damage/min, clicks/min
+export_onnx.py      exports the trained policy for the browser
+code_claude1.ipynb  notebook that runs training, evaluation, ablations and export
+tests/              simulator tests (pytest)
+web/                the website (TypeScript + Three.js + onnxruntime-web)
+  src/game.ts       line-by-line port of dodge/game.py
+  src/agent.ts      port of the observation/action code in dodge/env.py
+  src/main.ts       3D rendering, controls, AI mode, leaderboard and login screens
+  netlify/functions/api.mts   accounts + leaderboard API (Netlify Functions + Netlify Blobs)
+  tools/            parity test (Python vs TypeScript), API test, local dev server
+  tools/blender/robot_samples.py  builds the player robot samples (robot_b is public/models/robot.glb)
+  tools/blender/robot.py  builds the first robot (now public/samples/robot_original.glb)
+  tools/blender/grass_tile.py   builds the low-poly grass ground tile (public/models/grass_tile.glb)
+```
+
+## Train the AI (Python)
 
 ```bash
 python3 -m venv ~/ml-env && source ~/ml-env/bin/activate
@@ -17,9 +46,11 @@ python evaluate.py --agent ppo --model runs/ppo_main/model.zip
 python export_onnx.py --model runs/ppo_main/model.zip --out web/public/policy.onnx
 ```
 
+Or open `code_claude1.ipynb` and run the cells in order.
+
 Ablation: `--no-delay` (no reaction delay).
 
-The level-curriculum model (website model on 2026-10-23), warm-started from an earlier model:
+The website's model was trained with a level curriculum, warm-started from an earlier model:
 
 ```bash
 python train.py --name ppo_curriculum --steps 3000000 --init runs/ppo_levels_ft/model.zip \
@@ -189,6 +220,34 @@ python export_stages.py --early runs/bc_nolevel_e1/model.zip --clone runs/bc_nol
     --final runs/bc_nolevel_ppo/model.zip
 ```
 
+## Run the website locally
+
+Needs Node.js 20+.
+
+```bash
+cd web
+npm install          # also copies the onnxruntime .wasm files into public/ort
+npm run dev          # game + leaderboard API at http://localhost:5173
+```
+
+Leaderboard data from local runs is saved in `web/.blobs/`.
+
+The site works on phones too: tap or hold a finger on the ground to move, a Stop button replaces the S key, the
+camera stays locked, and in portrait the camera turns 90 degrees so the wide map fills the tall screen.
+
+Checks:
+
+```bash
+python web/tools/parity_trace.py   # run from the project root
+cd web && npm run parity           # TypeScript game must match Python tick by tick
+npm run test:api                   # accounts + leaderboard tests
+```
+
+## Deploy (Netlify)
+
+`web/netlify.toml` builds the site and the `/api` function. On Netlify, set the environment variable
+`SESSION_SECRET` to a long random string (it signs login tokens). Netlify Blobs needs no setup.
+
 ## Game rules (game units)
 
 The numbers are this game's own (changed on 2026-11-14 so none of them copy a real MOBA's skill
@@ -202,7 +261,7 @@ SmartDodger averages 57.8 s and the website AI (`bc_barrage_ppo`, retrained on t
   1/2/3/4/5 at level 1/3/5/7/9. The web game shows the level on each enemy, the current ranks,
   damage and cooldowns in the HUD, and a banner on every level-up.
 - Three enemies, the Laser bot, the Mortar bot and the Plasma bot, walk around near the edge of the screen at speed 450 (the Laser bot
-  stays to the left or right, at long range). They are faster than the robot (400) on purpose: at 330,
+  stays to the left or right, at long range). They are faster than the robot (360) on purpose: at 330,
   just running in one direction outran them and reached the 120 s cap in 50 of 50 games. Each skill has a visible 0.25 s cast animation and
   comes out of its caster. Cooldowns by rank: Laser 2.4/2.2/2.0/1.8/1.6 s, Mortar 5.2/4.8/4.4/4.0/4.0 s,
   Plasma pool 4.4 s at every rank.
@@ -232,9 +291,9 @@ distances by eye, notice a cast ring, and estimate when a Mortar lands. So the l
 Stretch idea: give the AI a small top-down image of the screen (e.g. 64x64, one channel each for
 enemies, projectiles and zones) and train a CNN on it, then compare it with the feature-based agent.
 
-## Results on the earlier rules (before Barrage, 2026-10-22 to 11-13)
+## Results so far
 
-Enemy levels + level-based ability haste, before the 2026-11-14 rule changes. Deterministic actions, the same 50 games each:
+Current game (enemy levels + level-based ability haste). Deterministic actions, the same 50 games each:
 
 | Agent | Mean survival | Best | Clicks/min |
 |---|---|---|---|
@@ -246,9 +305,8 @@ Enemy levels + level-based ability haste, before the 2026-11-14 rule changes. De
 | SmartDodger (see Player replays) | 68.3 s | 96.8 s | 28 |
 | Clone of SmartDodger + PPO (`runs/bc_smart_ppo`) | 70.1 s | 95.8 s | 34 |
 
-Website models in order: `runs/ppo_curriculum`, `runs/bc_ppo`, `runs/bc_smart_ppo`, `runs/bc_nolevel_ppo`,
-and since 2026-11-14 `runs/bc_barrage_ppo` (see "Retrained for the Barrage rules" above). `runs/bc_smart_ppo`
-scored 70.1 s here and 63.4 s in the browser test over 30 games; `runs/bc_ppo`
+The website uses `runs/bc_smart_ppo` (see Player replays below: a clone of SmartDodger plus PPO;
+70.1 s here, 63.4 s in the browser test over 30 games). Before that it used `runs/bc_ppo`
 (59.3 s here, 62.8 s in the browser) and before that `runs/ppo_curriculum`, whose observation includes the enemy level and skill rank
 (earlier models could not see them), and half its training games started at levels 2-9. Laser,
 the hardest skill to dodge, hit it on 17% of its casts, down from 30% for `runs/ppo_levels_ft`
@@ -257,7 +315,7 @@ the hardest skill to dodge, hit it on 17% of its casts, down from 30% for `runs/
 Training from scratch plateaued after about 4M steps below
 the older model, which had practised on longer, easier games first (a natural curriculum), so
 fine-tuning that model scored best. The agents are always moving (the fine-tuned one drifts at about
-280 units/s, the robot's speed was 370 then); the enemies (speed 400 then) keep up, running in one fixed direction
+280 units/s, the robot's speed is 370); the enemies (speed 400) keep up, running in one fixed direction
 alone lasts at most about 40 s, and none of 30 extra games reached the 120 s cap.
 
 On the game before levels (enemy speed 400, cooldowns at rank 1), `runs/ppo_enemies` averaged
