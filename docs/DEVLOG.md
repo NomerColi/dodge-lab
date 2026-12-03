@@ -4,7 +4,7 @@ The full, dated research log (every rule change, run and result along the way). 
 sections were measured on the rules of that time; the current rules and final results are in the
 [README](../README.md).
 
-CS 4210 final project. A reinforcement learning agent learns to dodge MOBA-style skills
+A reinforcement learning agent learns to dodge MOBA-style skills
 (Laser, Mortar, Plasma pool) under human-like constraints, and a web game lets people play the same game
 and compare themselves to the AI on a leaderboard. The constraints make the AI play more like a person,
 but it is not a fully fair human comparison (see "What the AI still gets for free" below).

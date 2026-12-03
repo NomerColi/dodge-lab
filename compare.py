@@ -43,13 +43,13 @@ class Tracker:
 
         def click(dx, dy, duration, noisy=True):
             ok = real_click(dx, dy, duration, noisy)
-            if ok and g.champ.move_left > 0:
-                self.moves.append(g.champ.move_left * g.cfg.move_speed)
+            if ok and g.robot.move_left > 0:
+                self.moves.append(g.robot.move_left * g.cfg.move_speed)
             return ok
 
         def step():
             self.ticks += 1
-            self.still += g.champ.move_left <= 0
+            self.still += g.robot.move_left <= 0
             return real_step()
 
         g.click, g.step = click, step

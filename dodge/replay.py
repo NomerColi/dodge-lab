@@ -92,10 +92,10 @@ def replay_to_examples(replay, cfg=None, reaction_delay=(4, 5), seed=0):
         lo, hi = reaction_delay
         delay = int(rng.integers(lo, hi + 1))
         snap = history[max(len(history) - 1 - delay, 0)]
-        obs.append(encode_observation(snap, g.champ, g.can_click(), cfg))
+        obs.append(encode_observation(snap, g.robot, g.can_click(), cfg))
 
         click = clicks.get(tick)
-        walking = g.champ.move_left > 0
+        walking = g.robot.move_left > 0
         a, m = [0.0, 0.0, 0.0, -1.0], [0.0, 0.0, 0.0, 0.0]
         if click is not None:
             dx, dy, dur = click

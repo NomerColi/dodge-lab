@@ -81,7 +81,7 @@ function noise(filter: BiquadFilterType, f0: number, f1: number, q: number, peak
   src.stop(t0 + attack + dur + 0.05);
 }
 
-// an enemy starts its 0.25 s cast animation: a short tell, different per champion
+// an enemy starts its 0.25 s cast animation: a short tell, different per robot
 export function castCue(kind: number) {
   if (kind === 0) tone("square", 1200, 1500, 0.05, 0.08);
   else if (kind === 1) tone("sine", 330, 420, 0.12, 0.15);
@@ -89,13 +89,13 @@ export function castCue(kind: number) {
 }
 
 // Laser leaves the bow: magic zip and whoosh
-export function qShot() {
+export function laserShot() {
   tone("sawtooth", 900, 2400, 0.06, 0.12);
   noise("bandpass", 3000, 900, 1.2, 0.25, 0.3, 0.02);
 }
 
 // Mortar warning circle: rising hum until it lands
-export function meteorCharge(seconds: number) {
+export function mortarCharge(seconds: number) {
   const a = audio(); if (!a) return;
   const t0 = a.ac.currentTime;
   const o = a.ac.createOscillator();
@@ -112,13 +112,13 @@ export function meteorCharge(seconds: number) {
 }
 
 // Mortar lands: boom
-export function meteorBoom() {
+export function mortarBoom() {
   noise("lowpass", 1200, 90, 0.7, 0.6, 0.5);
   tone("sine", 90, 40, 0.5, 0.35);
 }
 
 // Plasma pool lands: dark sizzle
-export function poisonLand() {
+export function plasmaLand() {
   noise("bandpass", 2600, 1200, 0.8, 0.25, 0.45, 0.03);
   tone("triangle", 110, 70, 0.2, 0.4);
 }

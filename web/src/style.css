@@ -12,9 +12,9 @@
   --line: #cadbd5;
   --floor: #1f2928;
   --hit: #d93f44;
-  --q: #f2b632;
-  --xw: #4f8ff0;
-  --mw: #9a5cf0;
+  --laser: #f2b632;
+  --mortar: #4f8ff0;
+  --plasma: #9a5cf0;
   --hp: var(--mint);
   --wide: "wdth" 100;
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -90,7 +90,7 @@ a { color: var(--mint-ink); }
   line-height: 1.45; text-align: center; }
 .help .tip { margin: 4px 0 0; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
-.sw.q { background: var(--q); } .sw.xw { background: var(--xw); } .sw.mw { background: var(--mw); }
+.sw.laser { background: var(--laser); } .sw.mortar { background: var(--mortar); } .sw.plasma { background: var(--plasma); }
 
 /* ---------- tables ---------- */
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -130,9 +130,9 @@ label.check input { width: auto; margin: 0; accent-color: var(--mint-ink); }
 .portrait { flex: none; width: 56px; height: 56px; border-radius: 12px; background: var(--floor, #1f2928);
   border: 2px solid var(--line); object-fit: contain; }
 .spec.you .portrait { border-color: var(--mint); }
-.spec.q .portrait { border-color: var(--q); }
-.spec.xw .portrait { border-color: var(--xw); }
-.spec.mw .portrait { border-color: var(--mw); }
+.spec.laser .portrait { border-color: var(--laser); }
+.spec.mortar .portrait { border-color: var(--mortar); }
+.spec.plasma .portrait { border-color: var(--plasma); }
 .spec dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
 .spec dt { color: var(--muted); }
 .spec dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }

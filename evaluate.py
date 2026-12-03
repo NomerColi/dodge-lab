@@ -3,7 +3,8 @@
 Usage:
     python evaluate.py --agent random
     python evaluate.py --agent scripted
-    python evaluate.py --agent ppo --model runs/ppo_main/model.zip
+    python evaluate.py                     # the website model (runs/bc_barrage_ppo)
+    python evaluate.py --agent ppo --model runs/bc_barrage/model.zip
 """
 import argparse
 
@@ -61,8 +62,8 @@ def make_act_fn(agent, model_path=None, env_kwargs=None):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--agent", default="scripted", choices=["random", "scripted", "smart", "ppo"])
-    p.add_argument("--model", default=None)
+    p.add_argument("--agent", default="ppo", choices=["random", "scripted", "smart", "ppo"])
+    p.add_argument("--model", default="runs/bc_barrage_ppo/model.zip", help="for --agent ppo (default: the website model)")
     p.add_argument("--games", type=int, default=50)
     args = p.parse_args()
     env = DodgeEnv()

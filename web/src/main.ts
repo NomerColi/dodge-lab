@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as ort from "onnxruntime-web/wasm";
-import { Config, Game, Q, XW, MW, ENEMY_NAMES, MAX_LEVEL, skillRank, skillDamage, skillCooldown, type Skill } from "./game";
+import { Config, Game, enemySpeed, LASER, MORTAR, PLASMA, ENEMY_NAMES, MAX_LEVEL, attackRank, attackDamage, attackCooldown, type Attack } from "./game";
 import { t, dict, getLang, setLang, applyStatic, onLangChange, type Lang } from "./i18n";
 import * as sfx from "./sound";
 import * as music from "./music";
@@ -31,7 +31,7 @@ scene.add(sun);
 // game (x, y) -> world (x, 0, z). The map is centered on the origin.
 const toWorld = (x: number, y: number, h = 0) => new THREE.Vector3(x - W / 2, h, y - H / 2);
 
-// no walls: the chamber floor moves with the champion, and its texture is shifted so the
+// no walls: the chamber floor moves with the robot, and its texture is shifted so the
 // floor panels look fixed to the world, which shows that you are moving.
 // The floor is drawn here: 200 x 200 panels with a seam, corner bolts and a faint 50-unit grid.
 const PANEL = 200;
@@ -70,7 +70,7 @@ function placeFloor(focus: THREE.Vector3) {
 }
 const camOffset = new THREE.Vector3();
 // camera lock (on by default): when off, the camera stays put and only centers on
-// the champion while Space is held, like a MOBA's unlocked camera
+// the robot while Space is held, like a MOBA's unlocked camera
 const camFocus = new THREE.Vector3();
 let camLocked = true;
 let spaceHeld = false;
@@ -102,26 +102,26 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-// champion: body + head + hitbox ring on the ground
-const champ = new THREE.Group();
+// robot: body + head + hitbox ring on the ground
+const player = new THREE.Group();
 const body = new THREE.Mesh(new THREE.CylinderGeometry(34, 42, 110, 20),
   new THREE.MeshStandardMaterial({ color: 0x3ddbb1, roughness: 0.5 }));
 body.position.y = 55;
 const head = new THREE.Mesh(new THREE.SphereGeometry(30, 20, 14),
   new THREE.MeshStandardMaterial({ color: 0xd8f1ff, roughness: 0.4 }));
 head.position.y = 135;
-const hitbox = new THREE.Mesh(new THREE.RingGeometry(Config.champRadius - 5, Config.champRadius, 40),
+const hitbox = new THREE.Mesh(new THREE.RingGeometry(Config.robotRadius - 5, Config.robotRadius, 40),
   new THREE.MeshBasicMaterial({ color: 0x3ddbb1, transparent: true, opacity: 0.9 }));
 hitbox.rotation.x = -Math.PI / 2;
 hitbox.position.y = 2;
-champ.add(body, head, hitbox);
-scene.add(champ);
+player.add(body, head, hitbox);
+scene.add(player);
 // screen-cube robot made in Blender (robot_b in tools/blender/robot_samples.py); the
 // cylinder above stays until it loads, or if it fails to load
 const robot = new THREE.Group();
 const robotEyes: THREE.Mesh[] = [];
 let nextBlink = performance.now() + 2000;
-champ.add(robot);
+player.add(robot);
 // hit feedback: a short warm tint on the robot, a small recoil and the hitbox ring
 // flashing; big hits (laser, mortar) also tint the screen edges for a moment
 const hitMats: { mat: THREE.MeshStandardMaterial; base: THREE.Color }[] = [];
@@ -183,7 +183,7 @@ marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
 scene.add(marker);
 
-// enemy champions: body, name tag, and a glowing ring while casting. the Laser bot also
+// enemy robots: body, name tag, and a glowing ring while casting. the Laser bot also
 // shows the direction it is casting (in a MOBA you read it from the animation);
 // the Ws only show where they land once the cast ends.
 const ENEMY_COLORS = [0xffc94d, 0x6aa8ff, 0xb06cff];
@@ -303,9 +303,9 @@ const angleTo = (from: number, to: number, maxStep: number) => {
   }, undefined, (err) => console.warn(`${file} model failed to load`, err));
 });
 
-// one mesh group per skill, reused by id. The looks are display only: each ground shape
+// one mesh group per attack, reused by id. The looks are display only: each ground shape
 // is still exactly the hitbox the game uses.
-const skillMeshes = new Map<number, THREE.Object3D>();
+const attackMeshes = new Map<number, THREE.Object3D>();
 const glowMat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
 
@@ -353,25 +353,25 @@ const hexTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 
-function makeSkillMesh(s: Skill): THREE.Object3D {
+function makeAttackMesh(s: Attack): THREE.Object3D {
   const g = new THREE.Group();
-  if (s.kind === Q) {
+  if (s.kind === LASER) {
     // Laser: ground hitbox, a white-hot beam with a gold glow and a fading trail;
     // before it flies, a charge-up glow at the muzzle
-    const hb = new THREE.Mesh(new THREE.PlaneGeometry(Config.qLength, Config.qWidth),
+    const hb = new THREE.Mesh(new THREE.PlaneGeometry(Config.laserLength, Config.laserWidth),
       new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.22, depthWrite: false }));
     hb.rotation.x = -Math.PI / 2;
     hb.position.y = 2;
     hb.name = "hb";
     const bolt = new THREE.Group();
     bolt.name = "bolt";
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, Config.qLength, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    const glow = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, Config.qLength + 20, 14), glowMat(0xffc23d, 0.45));
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, Config.laserLength, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, Config.laserLength + 20, 14), glowMat(0xffc23d, 0.45));
     core.rotation.z = glow.rotation.z = Math.PI / 2;
     const trail = new THREE.Mesh(new THREE.PlaneGeometry(420, 34),
       new THREE.MeshBasicMaterial({ map: trailTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     trail.rotation.x = -Math.PI / 2;
-    trail.position.x = -Config.qLength / 2 - 210;
+    trail.position.x = -Config.laserLength / 2 - 210;
     bolt.add(core, glow, trail);
     bolt.position.y = 70;
     const windup = new THREE.Group();
@@ -381,7 +381,7 @@ function makeSkillMesh(s: Skill): THREE.Object3D {
     windup.position.y = 70;
     g.add(hb, bolt, windup);
     g.rotation.y = -Math.atan2(s.dy, s.dx);
-  } else if (s.kind === XW) {
+  } else if (s.kind === MORTAR) {
     // Mortar: a target reticle on the ground and a shell falling onto it
     const blue = 0x6aa8ff;
     const ring = new THREE.Mesh(new THREE.RingGeometry(s.radius - 6, s.radius, 64),
@@ -436,7 +436,7 @@ function makeSkillMesh(s: Skill): THREE.Object3D {
   return g;
 }
 
-// short effects that outlive their skill (the Mortar's blast)
+// short effects that outlive their attack (the Mortar's blast)
 const effects: { mesh: THREE.Object3D; born: number; life: number; update: (k: number) => void }[] = [];
 function mortarBlast(at: THREE.Vector3, radius: number) {
   const flash = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), glowMat(0xbfe0ff, 0.6));
@@ -471,7 +471,7 @@ let view = new DelayedView();
 let running = false;
 let accumulator = 0;
 let lastFrame = performance.now();
-let prevChamp = { x: W / 2, y: H / 2 };
+let prevRobot = { x: W / 2, y: H / 2 };
 let prevEnemies: { x: number; y: number }[] = []; // enemy positions one tick ago, for smooth drawing
 let busy = false;
 
@@ -579,7 +579,7 @@ function screenToGame(ev: { clientX: number; clientY: number }) {
 
 function humanClick(target: { x: number; y: number }) {
   if (!game || mode !== "human" || !running || paused) return; // no moves after quitting or while paused
-  const ch = game.champ;
+  const ch = game.robot;
   const dx = target.x - ch.x, dy = target.y - ch.y;
   const dist = Math.hypot(dx, dy);
   if (dist < 5) return;
@@ -657,8 +657,8 @@ fetchSeed();
 function start(m: Mode, rules: CustomRules | null = custom) {
   mode = m;
   custom = rules;
-  for (const mesh of skillMeshes.values()) scene.remove(mesh);
-  skillMeshes.clear();
+  for (const mesh of attackMeshes.values()) scene.remove(mesh);
+  attackMeshes.clear();
   const ranked = !custom && (m === "human" || stage === "final");
   const t = ranked && seedTicket && Date.now() - seedTicket.at < 25 * 60 * 1000 ? seedTicket : null;
   if (ranked) { seedTicket = null; fetchSeed(); }
@@ -667,7 +667,7 @@ function start(m: Mode, rules: CustomRules | null = custom) {
   recorder = new Recorder(game, seed, custom, t?.ticket, m === "ai");
   view = new DelayedView();
   view.push(game.snapshot());
-  prevChamp = { x: game.champ.x, y: game.champ.y };
+  prevRobot = { x: game.robot.x, y: game.robot.y };
   prevEnemies = game.enemies.map((e) => ({ x: e.x, y: e.y }));
   marker.visible = false;
   accumulator = 0;
@@ -694,14 +694,14 @@ let levelUpAt = -1e9;
 function updateLevels(g: Game) {
   const lv = g.level();
   if (lv !== shownLevel) {
-    const prevRank = shownLevel ? skillRank(shownLevel) : 0;
+    const prevRank = shownLevel ? attackRank(shownLevel) : 0;
     for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(lv);
     if (shownLevel) {
       levelUpAt = performance.now();
       sfx.levelUp();
       const toast = $("levelup");
-      toast.textContent = skillRank(lv) > prevRank
-        ? t("levelUpRank", { lv, rank: skillRank(lv) })
+      toast.textContent = attackRank(lv) > prevRank
+        ? t("levelUpRank", { lv, rank: attackRank(lv) })
         : t("levelUp", { lv });
       toast.classList.remove("hidden");
       toast.style.animation = "none";
@@ -710,13 +710,13 @@ function updateLevels(g: Game) {
     }
     shownLevel = lv;
     music.setIntensity(lv);
-    const r = skillRank(lv);
+    const r = attackRank(lv);
     $("enemy-lv").textContent = String(lv);
     $("enemy-ah").textContent = g.abilityHaste().toFixed(1).replace(/\.0$/, "") + "%"; // "overclock" on screen (ability haste in code)
-    $("skill-ranks").innerHTML = [Q, XW, MW].map((k) => {
-      const dmg = skillDamage(k, lv);
-      const text = k === MW ? t("perTick", { a: dmg.toFixed(0), b: (2 * dmg).toFixed(0) }) : t("dmg", { n: dmg.toFixed(0) });
-      return `<div><i class="sw ${["q", "xw", "mw"][k]}"></i>${dict().skills[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${(skillCooldown(k, lv) / g.haste()).toFixed(1)} s</div>`;
+    $("attack-ranks").innerHTML = [LASER, MORTAR, PLASMA].map((k) => {
+      const dmg = attackDamage(k, lv);
+      const text = k === PLASMA ? t("perTick", { a: dmg.toFixed(0), b: (2 * dmg).toFixed(0) }) : t("dmg", { n: dmg.toFixed(0) });
+      return `<div><i class="sw ${["laser", "mortar", "plasma"][k]}"></i>${dict().attacks[k]} <span class="pips">${"●".repeat(r)}${"○".repeat(5 - r)}</span> ${text} · ${(attackCooldown(k, lv) / g.haste()).toFixed(1)} s</div>`;
     }).join("");
   }
   const next = lv < MAX_LEVEL ? (lv * g.cfg.levelInterval - g.time).toFixed(0) + " s" : "max";
@@ -725,7 +725,7 @@ function updateLevels(g: Game) {
   const k = (performance.now() - levelUpAt) / 800;
   for (const m of enemyMeshes) {
     const ring = m.getObjectByName("lvup") as THREE.Mesh;
-    // hidden between level-ups: even at opacity 0 it would cover the skill effects below it
+    // hidden between level-ups: even at opacity 0 it would cover the attack effects below it
     ring.visible = k < 1;
     (ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - Math.min(k, 1));
     ring.scale.setScalar(1 + 1.5 * Math.min(k, 1));
@@ -737,18 +737,18 @@ async function tick() {
   if (mode === "ai" && session) {
     const rec = recorder;
     applyAction(g, await aiAction(g), true, (dx, dy, dur) => rec?.recordAi(dx, dy, dur));
-  } else if (holding && mouse && g.canClick() && g.champ.sinceClick >= 0.1) {
+  } else if (holding && mouse && g.canClick() && g.robot.sinceClick >= 0.1) {
     const p = screenToGame(mouse);
     if (p) humanClick(p);
   }
-  prevChamp = { x: g.champ.x, y: g.champ.y };
+  prevRobot = { x: g.robot.x, y: g.robot.y };
   prevEnemies = g.enemies.map((e) => ({ x: e.x, y: e.y }));
   const wasCasting = g.enemies.map((e) => e.casting > 0);
-  const before = new Map(g.skills.map((s) => [s.id, s.kind]));
+  const before = new Map(g.attacks.map((s) => [s.id, s.kind]));
   const damage = g.step();
   view.push(g.snapshot());
   playSounds(g, wasCasting, before, damage);
-  if (g.champ.moveLeft <= 0) marker.visible = false;
+  if (g.robot.moveLeft <= 0) marker.visible = false;
   if (g.done) finish();
 }
 
@@ -756,14 +756,14 @@ async function tick() {
 function playSounds(g: Game, wasCasting: boolean[], before: Map<number, number>, damage: number) {
   g.enemies.forEach((e, i) => { if (e.casting > 0 && !wasCasting[i]) sfx.castCue(e.kind); });
   const now = new Set<number>();
-  for (const s of g.skills) {
+  for (const s of g.attacks) {
     now.add(s.id);
     if (before.has(s.id)) continue;
-    if (s.kind === Q) sfx.qShot();
-    else if (s.kind === XW) sfx.meteorCharge(Config.xwDelay);
-    else sfx.poisonLand();
+    if (s.kind === LASER) sfx.laserShot();
+    else if (s.kind === MORTAR) sfx.mortarCharge(Config.mortarDelay);
+    else sfx.plasmaLand();
   }
-  for (const [id, kind] of before) if (!now.has(id) && kind === XW) sfx.meteorBoom();
+  for (const [id, kind] of before) if (!now.has(id) && kind === MORTAR) sfx.mortarBoom();
   if (damage > 0) { sfx.hit(damage); onHit(damage); }
 }
 
@@ -784,7 +784,7 @@ onLangChange(() => {
   showCamLock();
   if (game) {
     showModeLabel();
-    shownLevel = 0; // redraws the name tags and the skill list
+    shownLevel = 0; // redraws the name tags and the attack list
   } else for (const m of enemyMeshes) m.getObjectByName("tag")!.userData.draw(1);
   if (!$("over").classList.contains("hidden")) $("over-title").textContent = mode === "ai" ? t("aiDown") : t("gameOver");
   showAiInfo();
@@ -896,22 +896,22 @@ function finish() {
   renderScores();
 }
 
-// "what hit you": per skill, how many were cast, how many hit, and the damage they did
+// "what hit you": per attack, how many were cast, how many hit, and the damage they did
 function showHits() {
   const g = game;
   if (!g) return;
   const { cast, hit, dmg } = g.stats;
-  // skills still in play when the game ended were neither dodged nor (for a pool not yet touched) a hit
+  // attacks still in play when the game ended were neither dodged nor (for a pool not yet touched) a hit
   const open = [0, 0, 0];
-  for (const sk of g.skills) if (sk.alive && !sk.touched) open[sk.kind]++;
+  for (const sk of g.attacks) if (sk.alive && !sk.touched) open[sk.kind]++;
   const total = Math.max(dmg[0] + dmg[1] + dmg[2], 1e-9);
   const cols = dict().hitsCols;
-  const rows = [Q, XW, MW].map((k) => {
+  const rows = [LASER, MORTAR, PLASMA].map((k) => {
     const dodged = Math.max(cast[k] - hit[k] - open[k], 0);
     const share = (dmg[k] / total) * 100;
-    return `<tr><td><i class="sw ${["q", "xw", "mw"][k]}"></i>${dict().skills[k]}</td><td>${hit[k]}</td><td>${dodged}</td>`
+    return `<tr><td><i class="sw ${["laser", "mortar", "plasma"][k]}"></i>${dict().attacks[k]}</td><td>${hit[k]}</td><td>${dodged}</td>`
       + `<td>${dmg[k].toFixed(0)} <span class="muted">(${share.toFixed(0)}%)</span>`
-      + `<i class="bar" style="width:${share.toFixed(0)}%;background:var(--${["q", "xw", "mw"][k]})"></i></td></tr>`;
+      + `<i class="bar" style="width:${share.toFixed(0)}%;background:var(--${["laser", "mortar", "plasma"][k]})"></i></td></tr>`;
   }).join("");
   const n = cast[0] + cast[1] + cast[2] - open[0] - open[1] - open[2];
   const d = n - hit[0] - hit[1] - hit[2];
@@ -936,11 +936,11 @@ async function frame(now: number) {
 
 function draw(alpha: number) {
   if (game) {
-    const ch = game.champ;
-    const x = prevChamp.x + (ch.x - prevChamp.x) * alpha;
-    const y = prevChamp.y + (ch.y - prevChamp.y) * alpha;
-    champ.position.copy(toWorld(x, y));
-    if (camLocked || mode === "ai" || spaceHeld || !running) camFocus.copy(champ.position);
+    const ch = game.robot;
+    const x = prevRobot.x + (ch.x - prevRobot.x) * alpha;
+    const y = prevRobot.y + (ch.y - prevRobot.y) * alpha;
+    player.position.copy(toWorld(x, y));
+    if (camLocked || mode === "ai" || spaceHeld || !running) camFocus.copy(player.position);
     camera.position.copy(camFocus).add(camOffset);
     camera.lookAt(camFocus);
     // while the button is held, the marker sits under the mouse every frame
@@ -950,7 +950,7 @@ function draw(alpha: number) {
       if (p) { marker.position.copy(toWorld(p.x, p.y, 2)); marker.visible = true; }
     }
     placeFloor(camFocus);
-    if (ch.moveLeft > 0) champ.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
+    if (ch.moveLeft > 0) player.rotation.y = -Math.atan2(ch.moveDy, ch.moveDx);
     // small hop while walking
     robot.position.y = ch.moveLeft > 0 && running ? Math.abs(Math.sin(performance.now() / 70)) * 7 : 0;
     // blink every 2-5 s: the eyes squash shut and open again over 160 ms
@@ -965,13 +965,13 @@ function draw(alpha: number) {
     updateEffects(now);
     drawHit(now);
     const alive = new Set<number>();
-    for (const s of game.skills) {
+    for (const s of game.attacks) {
       alive.add(s.id);
-      let m = skillMeshes.get(s.id);
-      if (!m) { m = makeSkillMesh(s); skillMeshes.set(s.id, m); }
-      if (s.kind === Q) {
+      let m = attackMeshes.get(s.id);
+      if (!m) { m = makeAttackMesh(s); attackMeshes.set(s.id, m); }
+      if (s.kind === LASER) {
         const flying = s.timer <= 1e-9;
-        const ahead = flying ? Config.qSpeed * Config.dt * alpha : 0;
+        const ahead = flying ? Config.laserSpeed * Config.dt * alpha : 0;
         m.position.copy(toWorld(s.x + s.dx * ahead, s.y + s.dy * ahead));
         const windup = m.getObjectByName("windup")!;
         windup.visible = !flying;
@@ -980,8 +980,8 @@ function draw(alpha: number) {
         m.getObjectByName("hb")!.visible = flying;
       } else {
         m.position.copy(toWorld(s.x, s.y));
-        if (s.kind === XW) {
-          const k = Math.min(Math.max(1 - (s.timer - alpha * Config.dt) / Config.xwDelay, 0), 1);
+        if (s.kind === MORTAR) {
+          const k = Math.min(Math.max(1 - (s.timer - alpha * Config.dt) / Config.mortarDelay, 0), 1);
           const fill = m.getObjectByName("fill") as THREE.Mesh;
           fill.scale.setScalar(Math.max(k, 0.02));
           (fill.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.35 * k;
@@ -991,12 +991,12 @@ function draw(alpha: number) {
           shell.rotation.z = -0.25 * (1 - k);
         } else {
           const disk = m.getObjectByName("disk") as THREE.Mesh;
-          const landed = s.timer <= Config.mwDuration;
+          const landed = s.timer <= Config.plasmaDuration;
           // faint while it is being cast, then solid, fading in the last half of its time
-          (disk.material as THREE.MeshBasicMaterial).opacity = !landed ? 0.25 : 0.55 + 0.45 * Math.min(s.timer / Config.mwDuration * 2, 1);
+          (disk.material as THREE.MeshBasicMaterial).opacity = !landed ? 0.25 : 0.55 + 0.45 * Math.min(s.timer / Config.plasmaDuration * 2, 1);
           disk.rotation.z = now / 4000;
           const pulse = m.getObjectByName("pulse") as THREE.Mesh;
-          const since = landed ? ((Config.mwDuration - s.timer + alpha * Config.dt) / Config.mwTick) % 1 : 1;
+          const since = landed ? ((Config.plasmaDuration - s.timer + alpha * Config.dt) / Config.plasmaTick) % 1 : 1;
           pulse.scale.setScalar(0.55 + 0.45 * since);
           (pulse.material as THREE.MeshBasicMaterial).opacity = landed ? 0.8 * (1 - since) : 0;
           const motes = m.getObjectByName("motes")!;
@@ -1028,7 +1028,7 @@ function draw(alpha: number) {
       const heading = moved > 0.01 ? Math.atan2(m.position.z - rs.last!.z, m.position.x - rs.last!.x) : null;
       rs.last = (rs.last ?? new THREE.Vector3()).copy(m.position);
       rs.speed += (Math.min(moved / frameDt, 600) - rs.speed) * Math.min(1, frameDt * 10); // smoothed
-      const amp = Math.min(rs.speed / Config.enemySpeed, 1);
+      const amp = Math.min(rs.speed / enemySpeed(Config), 1);
       if (casting) rs.angle = angleTo(rs.angle, Math.atan2(e.aimY - e.y, e.aimX - e.x), frameDt * 25);
       else if (heading !== null && amp > 0.2) rs.angle = angleTo(rs.angle, heading, frameDt * 10);
       m.getObjectByName("model")!.rotation.y = -rs.angle;
@@ -1043,9 +1043,9 @@ function draw(alpha: number) {
       const model = m.getObjectByName("model")!;
       // body motion while running: the walker bobs with each step and leans in, the tracked
       // bot rumbles, the drone floats and tilts forward
-      let y = e.kind === Q ? Math.abs(Math.cos(rs.phase)) * 7 * amp
-        : e.kind === MW ? Math.abs(Math.sin(now / 35)) * 1.5 * amp : 8 + Math.sin(now / 380) * 8;
-      const runLean = e.kind === Q ? -0.08 * amp : e.kind === MW ? -0.02 * amp : -0.18 * amp;
+      let y = e.kind === LASER ? Math.abs(Math.cos(rs.phase)) * 7 * amp
+        : e.kind === PLASMA ? Math.abs(Math.sin(now / 35)) * 1.5 * amp : 8 + Math.sin(now / 380) * 8;
+      const runLean = e.kind === LASER ? -0.08 * amp : e.kind === PLASMA ? -0.02 * amp : -0.18 * amp;
       // casting animation: k goes 0 -> 1 over the cast, r goes 1 -> 0 over the recoil after it
       const anim = castAnim[e.kind];
       if (anim.wasCasting && !casting) anim.firedAt = now;
@@ -1055,26 +1055,26 @@ function draw(alpha: number) {
       anim.orb.visible = casting;
       if (casting) anim.orb.scale.setScalar(0.35 + 0.9 * k + 0.08 * Math.sin(now / 25));
       let lean = 0, sy = 1, sxz = 1;
-      if (e.kind === Q) { lean = 0.1 * k + 0.22 * r * r; sy = 1 - 0.05 * k; }            // braces, then kicks back
-      else if (e.kind === XW) { sy = 1 - 0.14 * k + 0.16 * r; sxz = 1 + 0.07 * k - 0.05 * r; lean = 0.12 * r; } // crouches, then pops
+      if (e.kind === LASER) { lean = 0.1 * k + 0.22 * r * r; sy = 1 - 0.05 * k; }            // braces, then kicks back
+      else if (e.kind === MORTAR) { sy = 1 - 0.14 * k + 0.16 * r; sxz = 1 + 0.07 * k - 0.05 * r; lean = 0.12 * r; } // crouches, then pops
       else { y += 26 * k - 18 * r; sxz = 1 + 0.06 * k; sy = 1 + 0.06 * k - 0.08 * r; }  // rises charging, then dips
       model.position.y = y;
       model.rotation.z = lean + runLean;
       model.scale.set(sxz, sy, sxz);
       if (casting) cast.scale.setScalar(1 + 0.3 * (1 - e.casting / Config.castTime));
-      if (casting && e.kind === Q) {
+      if (casting && e.kind === LASER) {
         const dx = e.aimX - e.x, dy = e.aimY - e.y;
-        const len = Config.qRange;
+        const len = Config.laserRange;
         turn.rotation.y = -Math.atan2(dy, dx);
         const aim = turn.getObjectByName("aim")!;
         aim.scale.x = len;
         aim.position.set(len / 2, 3, 0);
       }
     });
-    for (const [id, m] of skillMeshes) {
+    for (const [id, m] of attackMeshes) {
       if (!alive.has(id)) {
-        if (m.getObjectByName("shell")) mortarBlast(m.position, Config.xwRadius);
-        scene.remove(m); skillMeshes.delete(id);
+        if (m.getObjectByName("shell")) mortarBlast(m.position, Config.mortarRadius);
+        scene.remove(m); attackMeshes.delete(id);
       }
     }
 
@@ -1402,7 +1402,7 @@ speedIn.addEventListener("input", () => { customRules.moveSpeed = Number(speedIn
 ahIn.addEventListener("input", () => { customRules.ahFixed = Number(ahIn.value); showCustom(); });
 ahLevel.addEventListener("change", () => { customRules.ahFixed = ahLevel.checked ? -1 : Number(ahIn.value); showCustom(); });
 $("custom-reset").addEventListener("click", () => { customRules = { ...DEFAULT_RULES }; showCustom(); });
-// busy practice: more health and a high fixed ability haste, so skills come about twice as often
+// busy practice: more health and a high fixed ability haste, so attacks come about twice as often
 // (the same settings as busy training games, train.py --busy; replays used by bc.py --include-busy)
 const BUSY_RULES: CustomRules = { maxHp: 1000, moveSpeed: Config.moveSpeed, ahFixed: 200 };
 $("custom-busy").addEventListener("click", () => { customRules = { ...BUSY_RULES }; showCustom(); });

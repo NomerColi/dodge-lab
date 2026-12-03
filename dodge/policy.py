@@ -9,21 +9,21 @@ import torch
 import torch.nn as nn
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
-from .env import SELF_DIM, SKILL_DIM, MAX_SKILLS
+from .env import SELF_DIM, ATTACK_DIM, MAX_ATTACKS
 
 
 class DodgeExtractor(BaseFeaturesExtractor):
     def __init__(self, observation_space, entity_dim=64, self_dim=64):
         super().__init__(observation_space, features_dim=self_dim + 2 * entity_dim)
         self.entity_mlp = nn.Sequential(
-            nn.Linear(SKILL_DIM, entity_dim), nn.ReLU(),
+            nn.Linear(ATTACK_DIM, entity_dim), nn.ReLU(),
             nn.Linear(entity_dim, entity_dim), nn.ReLU(),
         )
         self.self_mlp = nn.Sequential(nn.Linear(SELF_DIM, self_dim), nn.ReLU())
 
     def forward(self, obs):
         own = obs[:, :SELF_DIM]
-        ents = obs[:, SELF_DIM:].reshape(-1, MAX_SKILLS, SKILL_DIM)
+        ents = obs[:, SELF_DIM:].reshape(-1, MAX_ATTACKS, ATTACK_DIM)
         mask = ents[:, :, :1]                                  # 1 = slot used
         enc = self.entity_mlp(ents) * mask                     # (batch, 16, 64)
         # max pooling: empty slots get a very negative value so they never win

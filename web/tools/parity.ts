@@ -17,12 +17,12 @@ for (const { seed, interval, trace } of ref) {
     g.step();
     const r = trace[t];
     const obs = encodeObservation(g.snapshot(), g);
-    const diff = Math.max(Math.abs(g.champ.x - r.x), Math.abs(g.champ.y - r.y), Math.abs(g.champ.hp - r.hp),
+    const diff = Math.max(Math.abs(g.robot.x - r.x), Math.abs(g.robot.y - r.y), Math.abs(g.robot.hp - r.hp),
       ...Array.from(obs, (v, i) => Math.abs(v - r.obs[i])));
     worst = Math.max(worst, diff);
     ticks++;
-    if (g.skills.length !== r.n || diff > 1e-3) {
-      console.log(`MISMATCH seed ${seed} tick ${t}: diff ${diff}, skills ${g.skills.length} vs ${r.n}`);
+    if (g.attacks.length !== r.n || diff > 1e-3) {
+      console.log(`MISMATCH seed ${seed} tick ${t}: diff ${diff}, attacks ${g.attacks.length} vs ${r.n}`);
       ok = false;
       break;
     }

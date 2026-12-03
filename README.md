@@ -2,7 +2,7 @@
 
 **Learning to Dodge: a human-like RL agent.** CS 4210 Machine Learning final project (applied project), Yunjae Cho.
 
-A PPO agent learns to dodge skillshots from three enemy robots (Laser, Mortar, Plasma pool) while held to
+A PPO agent learns to dodge the attacks of three enemy robots (Laser, Mortar, Plasma pool) while held to
 human-like limits: it sees the game 200-250 ms late, can click at most every 100 ms, and its clicks have
 aim noise. The same game runs in the browser, where people can play it, watch the AI play, and compare on a
 leaderboard.
@@ -41,29 +41,26 @@ Or open the notebook [`code_claude2.ipynb`](code_claude2.ipynb) (also runs in Go
 environment, the baselines, behavior cloning, PPO, evaluation and the ONNX export, with a short training run by
 default and the full one with `FULL = True`.
 
-Score an agent over 50 games:
+Score an agent over the 50 evaluation games:
 
 ```bash
-python evaluate.py --agent smart                                         # hand-coded teacher
-python evaluate.py --agent ppo --model runs/bc_barrage_ppo/model.zip     # the website model
+python evaluate.py                    # the website model (runs/bc_barrage_ppo)
+python evaluate.py --agent smart      # the hand-coded teacher (also: random, scripted)
 ```
 
-Reproduce the website model (about 25 minutes on a laptop CPU):
+Reproduce the website model, one step at a time (about 30 minutes in total on a laptop CPU):
 
 ```bash
-python bc.py --fake-scripted 300 --teacher smart --name bc_barrage                 # stage 1
-python train.py --name bc_barrage_ppo --init runs/bc_barrage/model.zip --steps 3000000 \
-    --envs 32 --threads 4 --critic-warmup 300000 --log-std -2 --lr 1e-4 --busy 0.3  # stage 2
-python compare.py                                                                  # stage 3
-python export_onnx.py --model runs/bc_barrage_ppo/model.zip                        # to the website
+python pipeline.py clone       # stage 1: record 300 SmartDodger games, behavior cloning
+python pipeline.py finetune    # stage 2: PPO from the clone, 3M steps
+python pipeline.py evaluate    # stage 3: every agent on the same games -> results/compare.csv
+python pipeline.py export      # the model -> web/public/policy.onnx (+ the training stages)
 ```
 
-The from-scratch baselines in the results table:
-
-```bash
-python train.py --name barrage_scratch --steps 6000000 --envs 32 --threads 4 --busy 0.3
-python train.py --name barrage_curriculum --steps 6000000 --envs 32 --threads 4 --busy 0.3 --curriculum 20
-```
+or all four at once with `python pipeline.py all`. Add `--quick` to any step for a few-minute version that checks
+the whole pipeline without touching the saved models. The from-scratch baselines in the results table are
+`python pipeline.py scratch` and `python pipeline.py curriculum` (6M steps each). The exact flags of every step are
+listed at the top of [`pipeline.py`](pipeline.py).
 
 Run the website locally:
 
@@ -79,8 +76,9 @@ npm run dev            # game + leaderboard API at http://localhost:5173
 |---|---|
 | Game simulator | `dodge/game.py`, `dodge/rng.py` |
 | RL environment (observation, action, reward, human-like limits) | `dodge/env.py` |
-| Policy network (shared per-skill encoder + pooling) | `dodge/policy.py` |
+| Policy network (shared per-attack encoder + pooling) | `dodge/policy.py` |
 | Hand-coded agents (Random, ScriptedDodger, SmartDodger) | `dodge/baselines.py` |
+| **Run the whole pipeline** (predefined steps) | `pipeline.py` |
 | **Training**: PPO | `train.py` |
 | **Training**: behavior cloning | `bc.py`, `dodge/replay.py` (player replays to training examples) |
 | **Evaluation** | `evaluate.py` (one agent), `compare.py` (results table below) |
@@ -134,4 +132,3 @@ SmartDodger clone. Players click far more often than any agent because
 ## More
 
 - `docs/DEVLOG.md`: the full dated development log (every rule change, experiment and result).
-- `final.md`: the project history from start to finish.

@@ -2,37 +2,37 @@
 // browser game follows exactly the same rules the AI was trained on.
 import { Rng } from "./rng";
 
-// Enemy level-up (same as dodge/game.py): every enemy upgrades the skill it casts,
-// reaching skill rank 1/2/3/4/5 at enemy level 1/3/5/7/9. This game's own values ("Barrage":
+// Enemy level-up (same as dodge/game.py): every enemy upgrades the attack it casts,
+// reaching attack rank 1/2/3/4/5 at enemy level 1/3/5/7/9. This game's own values ("Barrage":
 // many fast, light shots).
 export const RANK_LEVELS = [1, 3, 5, 7, 9];
 export const MAX_LEVEL = 20;
-export const Q_DAMAGE = [70.0, 80.0, 90.0, 100.0, 110.0]; // plus Q_PER_LEVEL for each enemy level after 1
-export const Q_PER_LEVEL = 2.5;
-export const Q_COOLDOWNS = [2.4, 2.2, 2.0, 1.8, 1.6];
-export const XW_DAMAGE = [55.0, 70.0, 85.0, 100.0, 115.0];
-export const XW_COOLDOWNS = [5.2, 4.8, 4.4, 4.0, 4.0];
-export const MW_DAMAGE = [10.0, 12.5, 15.0, 17.5, 20.0];
-export const MW_COOLDOWNS = [4.4, 4.4, 4.4, 4.4, 4.4];
+export const LASER_DAMAGE = [70.0, 80.0, 90.0, 100.0, 110.0]; // plus LASER_PER_LEVEL for each enemy level after 1
+export const LASER_PER_LEVEL = 2.5;
+export const LASER_COOLDOWNS = [2.4, 2.2, 2.0, 1.8, 1.6];
+export const MORTAR_DAMAGE = [55.0, 70.0, 85.0, 100.0, 115.0];
+export const MORTAR_COOLDOWNS = [5.2, 4.8, 4.4, 4.0, 4.0];
+export const PLASMA_DAMAGE = [10.0, 12.5, 15.0, 17.5, 20.0];
+export const PLASMA_COOLDOWNS = [4.4, 4.4, 4.4, 4.4, 4.4];
 
 export function enemyLevel(t: number, interval: number): number {
   return Math.min(1 + Math.trunc(t / interval + 1e-9), MAX_LEVEL);
 }
 
-export function skillRank(level: number): number {
+export function attackRank(level: number): number {
   return RANK_LEVELS.filter((lv) => level >= lv).length;
 }
 
 // damage of one hit (one tick for Plasma pool, before the missing-health bonus)
-export function skillDamage(kind: number, level: number): number {
-  const i = skillRank(level) - 1;
-  if (kind === 0) return Q_DAMAGE[i] + Q_PER_LEVEL * (level - 1);
-  if (kind === 1) return XW_DAMAGE[i];
-  return MW_DAMAGE[i];
+export function attackDamage(kind: number, level: number): number {
+  const i = attackRank(level) - 1;
+  if (kind === 0) return LASER_DAMAGE[i] + LASER_PER_LEVEL * (level - 1);
+  if (kind === 1) return MORTAR_DAMAGE[i];
+  return PLASMA_DAMAGE[i];
 }
 
-export function skillCooldown(kind: number, level: number): number {
-  return [Q_COOLDOWNS, XW_COOLDOWNS, MW_COOLDOWNS][kind][skillRank(level) - 1];
+export function attackCooldown(kind: number, level: number): number {
+  return [LASER_COOLDOWNS, MORTAR_COOLDOWNS, PLASMA_COOLDOWNS][kind][attackRank(level) - 1];
 }
 
 export const Config = {
@@ -40,33 +40,33 @@ export const Config = {
   maxTime: 120.0,
   width: 1800.0,
   height: 1000.0,
-  champRadius: 70.0,
+  robotRadius: 70.0,
   moveSpeed: 400.0,
   maxHp: 600.0,
-  qSpeed: 2100.0,
-  qWidth: 100.0,
-  qLength: 100.0,
-  qRange: 1200.0,
-  qDamage: 70.0, // rank 1 values, see dodge/game.py
-  qCooldown: 2.4,
-  xwRadius: 180.0,
-  xwDelay: 1.0,
-  xwDamage: 55.0,
-  xwRange: 1000.0,
-  xwCooldown: 5.2,
-  mwRadius: 300.0,
-  mwDuration: 5.0,
-  mwTick: 0.5,
-  mwTickDamage: 10.0,
-  mwMinOffset: 200.0,
-  mwMaxOffset: 600.0,
-  mwRange: 900.0,
-  mwCooldown: 4.4,
+  laserSpeed: 2100.0,
+  laserWidth: 100.0,
+  laserLength: 100.0,
+  laserRange: 1200.0,
+  laserDamage: 70.0, // rank 1 values, see dodge/game.py
+  laserCooldown: 2.4,
+  mortarRadius: 180.0,
+  mortarDelay: 1.0,
+  mortarDamage: 55.0,
+  mortarRange: 1000.0,
+  mortarCooldown: 5.2,
+  plasmaRadius: 300.0,
+  plasmaDuration: 5.0,
+  plasmaTick: 0.5,
+  plasmaTickDamage: 10.0,
+  plasmaMinOffset: 200.0,
+  plasmaMaxOffset: 600.0,
+  plasmaRange: 900.0,
+  plasmaCooldown: 4.4,
   castTime: 0.25,
-  enemySpeed: 450.0,
+  enemySpeedBonus: 50.0, // enemies are always this much faster than the robot (custom games too)
   enemyRingX: 780.0,
   enemyRingY: 400.0,
-  qSideAngle: 0.45,
+  laserSideAngle: 0.45,
   ahPerLevel: 10.0, // +10 ability haste per level after the first...
   ahMax: 100.0, // ...up to 100 AH (cooldowns halved) at level 11
   ahFixed: -1, // web custom games only: a fixed ability haste instead (-1 = grows with level)
@@ -79,19 +79,21 @@ export const Config = {
   durationNoise: 0.05,
 };
 export type GameConfig = typeof Config;
+// enemies walk 50 faster than the robot, whatever its speed, so running away never works
+export const enemySpeed = (c: GameConfig) => c.moveSpeed + c.enemySpeedBonus;
 
-export const Q = 0, XW = 1, MW = 2;
-export const ENEMY_NAMES = ["Laser bot", "Mortar bot", "Plasma bot"]; // enemy i casts skill kind i
+export const LASER = 0, MORTAR = 1, PLASMA = 2;
+export const ENEMY_NAMES = ["Laser bot", "Mortar bot", "Plasma bot"]; // enemy i casts attack kind i
 
-// same as mw_ticks_now in dodge/game.py: a Plasma pool deals a tick when it lands
+// same as plasma_ticks_now in dodge/game.py: a Plasma pool deals a tick when it lands
 // and every 0.5 s after, while it lasts
-export function mwTicksNow(timer: number, cfg: typeof Config): boolean {
-  if (timer > cfg.mwDuration + 1e-9 || timer <= 1e-9) return false;
-  const k = (cfg.mwDuration - timer) / cfg.mwTick;
+export function plasmaTicksNow(timer: number, cfg: typeof Config): boolean {
+  if (timer > cfg.plasmaDuration + 1e-9 || timer <= 1e-9) return false;
+  const k = (cfg.plasmaDuration - timer) / cfg.plasmaTick;
   return Math.abs(k - Math.round(k)) < 1e-6;
 }
 
-export interface Skill {
+export interface Attack {
   kind: number;
   x: number;
   y: number;
@@ -117,7 +119,7 @@ export interface Enemy {
   aimY: number;
 }
 
-export interface Champion {
+export interface Robot {
   x: number;
   y: number;
   hp: number;
@@ -133,7 +135,7 @@ export interface Snapshot {
   hp: number;
   time: number;
   level: number;
-  skills: [number, number, number, number, number, number, number][];
+  attacks: [number, number, number, number, number, number, number][];
   enemies: [number, number, number, number, number, number][];
 }
 
@@ -148,31 +150,31 @@ export function circleHitsRect(px: number, py: number, cx: number, cy: number, u
   return da * da + dc * dc <= r * r;
 }
 
-function makeSkill(kind: number, x: number, y: number, dx = 0, dy = 0, radius = 0, timer = 0): Skill {
+function makeAttack(kind: number, x: number, y: number, dx = 0, dy = 0, radius = 0, timer = 0): Attack {
   return { kind, x, y, dx, dy, radius, timer, traveled: 0, alive: true, id: 0 };
 }
 
 export class Game {
   cfg: GameConfig;
   rng: Rng;
-  champ: Champion;
-  skills: Skill[] = [];
+  robot: Robot;
+  attacks: Attack[] = [];
   time = 0;
   nextId = 1;
   enemies: Enemy[] = [];
   done = false;
   clicks = 0;
-  // per skill kind, for the result screen only (not part of the rules):
-  // skills cast, skills that hit, and damage taken
+  // per attack kind, for the result screen only (not part of the rules):
+  // attacks cast, attacks that hit, and damage taken
   stats = { cast: [0, 0, 0], hit: [0, 0, 0], dmg: [0, 0, 0] };
 
   constructor(seed = 0, cfg: GameConfig = Config) {
     this.cfg = cfg;
     this.rng = new Rng(seed);
-    this.champ = { x: cfg.width / 2, y: cfg.height / 2, hp: cfg.maxHp, moveDx: 0, moveDy: 0, moveLeft: 0, sinceClick: 99 };
-    // one of each enemy, spread around the champion, with random first cooldowns
+    this.robot = { x: cfg.width / 2, y: cfg.height / 2, hp: cfg.maxHp, moveDx: 0, moveDy: 0, moveLeft: 0, sinceClick: 99 };
+    // one of each enemy, spread around the robot, with random first cooldowns
     const a0 = this.rng.uniform(0, 2 * Math.PI);
-    for (const k of [Q, XW, MW]) {
+    for (const k of [LASER, MORTAR, PLASMA]) {
       const ang = a0 + (k * 2 * Math.PI) / 3;
       const [ex, ey] = this.ringPoint(ang);
       const e: Enemy = { kind: k, x: ex, y: ey, angle: ang, retarget: this.rng.uniform(1, 3), cooldown: 0, casting: 0, aimX: 0, aimY: 0 };
@@ -184,12 +186,12 @@ export class Game {
 
   // ---------- clicks ----------
   canClick(): boolean {
-    return this.champ.sinceClick >= this.cfg.minClickGap - 1e-9;
+    return this.robot.sinceClick >= this.cfg.minClickGap - 1e-9;
   }
 
   click(dx: number, dy: number, duration: number, noisy = true): boolean {
     if (!this.canClick()) return false;
-    const c = this.cfg, ch = this.champ;
+    const c = this.cfg, ch = this.robot;
     const norm = Math.hypot(dx, dy);
     if (norm < 1e-6) {
       ch.moveDx = ch.moveDy = 0;
@@ -226,24 +228,24 @@ export class Game {
   }
 
   private cooldownOf(kind: number): number {
-    return skillCooldown(kind, this.level()) / this.haste();
+    return attackCooldown(kind, this.level()) / this.haste();
   }
 
   private rangeOf(kind: number): number {
     const c = this.cfg;
-    return [c.qRange, c.xwRange, c.mwRange][kind];
+    return [c.laserRange, c.mortarRange, c.plasmaRange][kind];
   }
 
   private clampAngle(e: Enemy) {
-    // the Laser bot pokes from long range, so it stays to the left or right of the champion
-    if (e.kind !== Q) return;
+    // the Laser bot pokes from long range, so it stays to the left or right of the robot
+    if (e.kind !== LASER) return;
     const side = Math.cos(e.angle) >= 0 ? 0 : Math.PI;
     const dev = Math.atan2(Math.sin(e.angle - side), Math.cos(e.angle - side));
-    e.angle = side + Math.min(Math.max(dev, -this.cfg.qSideAngle), this.cfg.qSideAngle);
+    e.angle = side + Math.min(Math.max(dev, -this.cfg.laserSideAngle), this.cfg.laserSideAngle);
   }
 
   private ringPoint(angle: number): [number, number] {
-    const c = this.cfg, ch = this.champ;
+    const c = this.cfg, ch = this.robot;
     return [ch.x + c.enemyRingX * Math.cos(angle), ch.y + c.enemyRingY * Math.sin(angle)];
   }
 
@@ -255,37 +257,37 @@ export class Game {
       e.retarget = rng.uniform(1, 3);
       this.clampAngle(e);
     }
-    if (e.casting > 0) return; // champions can't walk while casting
+    if (e.casting > 0) return; // robots can't walk while casting
     const [tx, ty] = this.ringPoint(e.angle);
     const dx = tx - e.x, dy = ty - e.y;
     const d = Math.hypot(dx, dy);
-    const step = c.enemySpeed * dt;
+    const step = enemySpeed(c) * dt;
     if (d <= step) { e.x = tx; e.y = ty; }
     else { e.x += (dx / d) * step; e.y += (dy / d) * step; }
   }
 
   private startCast(e: Enemy) {
-    const c = this.cfg, ch = this.champ, rng = this.rng;
+    const c = this.cfg, ch = this.robot, rng = this.rng;
     const vx = ch.moveLeft > 0 ? ch.moveDx * c.moveSpeed : 0;
     const vy = ch.moveLeft > 0 ? ch.moveDy * c.moveSpeed : 0;
     let tx: number, ty: number;
-    if (e.kind === Q) {
+    if (e.kind === LASER) {
       const dist = Math.hypot(ch.x - e.x, ch.y - e.y);
-      const lead = rng.uniform(0, 1) * (c.castTime + dist / c.qSpeed);
+      const lead = rng.uniform(0, 1) * (c.castTime + dist / c.laserSpeed);
       tx = ch.x + vx * lead + rng.normal(0, 40);
       ty = ch.y + vy * lead + rng.normal(0, 40);
-    } else if (e.kind === XW) {
+    } else if (e.kind === MORTAR) {
       const lead = rng.uniform(0, 0.6);
       tx = ch.x + vx * lead + rng.normal(0, 80);
       ty = ch.y + vy * lead + rng.normal(0, 80);
     } else {
       const ang = rng.uniform(0, 2 * Math.PI);
-      const off = rng.uniform(c.mwMinOffset, c.mwMaxOffset);
+      const off = rng.uniform(c.plasmaMinOffset, c.plasmaMaxOffset);
       tx = ch.x + Math.cos(ang) * off;
       ty = ch.y + Math.sin(ang) * off;
     }
-    if (e.kind !== Q) {
-      // a ground target can't be farther than the skill's range
+    if (e.kind !== LASER) {
+      // a ground target can't be farther than the attack's range
       const d = Math.hypot(tx - e.x, ty - e.y);
       const rmax = this.rangeOf(e.kind);
       if (d > rmax) { tx = e.x + ((tx - e.x) / d) * rmax; ty = e.y + ((ty - e.y) / d) * rmax; }
@@ -296,25 +298,25 @@ export class Game {
     e.cooldown = this.cooldownOf(e.kind);
   }
 
-  private release(e: Enemy): Skill {
+  private release(e: Enemy): Attack {
     const c = this.cfg;
-    let s: Skill;
-    if (e.kind === Q) {
+    let s: Attack;
+    if (e.kind === LASER) {
       const d = Math.hypot(e.aimX - e.x, e.aimY - e.y) || 1;
-      s = makeSkill(Q, e.x, e.y, (e.aimX - e.x) / d, (e.aimY - e.y) / d);
-    } else if (e.kind === XW) {
-      s = makeSkill(XW, e.aimX, e.aimY, 0, 0, c.xwRadius, c.xwDelay);
+      s = makeAttack(LASER, e.x, e.y, (e.aimX - e.x) / d, (e.aimY - e.y) / d);
+    } else if (e.kind === MORTAR) {
+      s = makeAttack(MORTAR, e.aimX, e.aimY, 0, 0, c.mortarRadius, c.mortarDelay);
     } else {
-      s = makeSkill(MW, e.aimX, e.aimY, 0, 0, c.mwRadius, c.mwDuration);
+      s = makeAttack(PLASMA, e.aimX, e.aimY, 0, 0, c.plasmaRadius, c.plasmaDuration);
     }
     s.id = this.nextId++;
     this.stats.cast[s.kind]++;
-    this.skills.push(s);
+    this.attacks.push(s);
     return s;
   }
 
   private updateEnemies() {
-    const dt = this.cfg.dt, ch = this.champ;
+    const dt = this.cfg.dt, ch = this.robot;
     for (const e of this.enemies) {
       this.moveEnemy(e);
       if (e.casting > 0) {
@@ -333,7 +335,7 @@ export class Game {
   // ---------- one tick ----------
   step(): number {
     if (this.done) return 0;
-    const c = this.cfg, ch = this.champ, dt = c.dt, r = c.champRadius;
+    const c = this.cfg, ch = this.robot, dt = c.dt, r = c.robotRadius;
 
     if (ch.moveLeft > 0) {
       const t = Math.min(dt, ch.moveLeft);
@@ -345,49 +347,49 @@ export class Game {
 
     let damage = 0;
     const lv = this.level();
-    const dmg = (kind: number) => skillDamage(kind, lv);
-    for (const s of this.skills) {
-      if (s.kind === Q) {
-        const step = c.qSpeed * dt;
-        const halfLen = c.qLength / 2 + step / 2;
+    const dmg = (kind: number) => attackDamage(kind, lv);
+    for (const s of this.attacks) {
+      if (s.kind === LASER) {
+        const step = c.laserSpeed * dt;
+        const halfLen = c.laserLength / 2 + step / 2;
         const mx = s.x + (s.dx * step) / 2, my = s.y + (s.dy * step) / 2;
-        if (circleHitsRect(ch.x, ch.y, mx, my, s.dx, s.dy, halfLen, c.qWidth / 2, r)) {
-          damage += dmg(Q);
-          this.stats.hit[Q]++;
-          this.stats.dmg[Q] += dmg(Q);
+        if (circleHitsRect(ch.x, ch.y, mx, my, s.dx, s.dy, halfLen, c.laserWidth / 2, r)) {
+          damage += dmg(LASER);
+          this.stats.hit[LASER]++;
+          this.stats.dmg[LASER] += dmg(LASER);
           s.alive = false;
         }
         s.x += s.dx * step;
         s.y += s.dy * step;
         s.traveled += step;
-        if (s.traveled > c.qRange) s.alive = false;
-      } else if (s.kind === XW) {
+        if (s.traveled > c.laserRange) s.alive = false;
+      } else if (s.kind === MORTAR) {
         s.timer -= dt;
         if (s.timer <= 1e-9) {
           if (Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) {
-            damage += dmg(XW);
-            this.stats.hit[XW]++;
-            this.stats.dmg[XW] += dmg(XW);
+            damage += dmg(MORTAR);
+            this.stats.hit[MORTAR]++;
+            this.stats.dmg[MORTAR] += dmg(MORTAR);
           }
           s.alive = false;
         }
       } else {
-        if (mwTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) {
-          const d = dmg(MW) * (2.0 - ch.hp / c.maxHp);
+        if (plasmaTicksNow(s.timer, c) && Math.hypot(ch.x - s.x, ch.y - s.y) <= s.radius + r) {
+          const d = dmg(PLASMA) * (2.0 - ch.hp / c.maxHp);
           damage += d;
-          if (!s.touched) { s.touched = true; this.stats.hit[MW]++; }   // count each pool once
-          this.stats.dmg[MW] += d;
+          if (!s.touched) { s.touched = true; this.stats.hit[PLASMA]++; }   // count each pool once
+          this.stats.dmg[PLASMA] += d;
         }
         s.timer -= dt;
         if (s.timer <= 1e-9) s.alive = false;
       }
     }
-    this.skills = this.skills.filter((s) => s.alive);
+    this.attacks = this.attacks.filter((s) => s.alive);
 
     ch.hp -= damage;
     this.time += dt;
 
-    // enemies walk, cast, and release skills
+    // enemies walk, cast, and release attacks
     this.updateEnemies();
 
     if (ch.hp <= 0 || this.time >= c.maxTime - 1e-9) this.done = true;
@@ -395,10 +397,10 @@ export class Game {
   }
 
   snapshot(): Snapshot {
-    const ch = this.champ;
+    const ch = this.robot;
     return {
       x: ch.x, y: ch.y, hp: ch.hp, time: this.time, level: this.level(),
-      skills: this.skills.map((s) => [s.kind, s.x, s.y, s.dx, s.dy, s.radius, s.timer]),
+      attacks: this.attacks.map((s) => [s.kind, s.x, s.y, s.dx, s.dy, s.radius, s.timer]),
       enemies: this.enemies.map((e) => [e.kind, e.x, e.y, e.casting, e.aimX, e.aimY]),
     };
   }

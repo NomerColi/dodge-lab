@@ -6,7 +6,7 @@ from dodge.game import Config, Game
 from dodge.env import encode_observation
 
 out = []
-# the last game levels up every second, so it covers every skill rank
+# the last game levels up every second, so it covers every attack rank
 for seed, interval in ((1, None), (7, None), (2024, None), (5, 1.0)):
     g = Game(seed, Config(level_interval=interval) if interval else None)
     trace = []
@@ -15,8 +15,8 @@ for seed, interval in ((1, None), (7, None), (2024, None), (5, 1.0)):
             a = t * 0.37
             g.click(math.cos(a), math.sin(a), 0.2 + (t % 5) * 0.15)
         g.step()
-        obs = encode_observation(g.snapshot(), g.champ, g.can_click(), g.cfg)
-        trace.append({"x": g.champ.x, "y": g.champ.y, "hp": g.champ.hp, "n": len(g.skills),
+        obs = encode_observation(g.snapshot(), g.robot, g.can_click(), g.cfg)
+        trace.append({"x": g.robot.x, "y": g.robot.y, "hp": g.robot.hp, "n": len(g.attacks),
                       "obs": [float(v) for v in obs]})
         if g.done:
             break

@@ -5,7 +5,7 @@ Run with Blender (or the `bpy` Python module):
 This writes laser_bot.glb, mortar_bot.glb and plasma_bot.glb. Each model faces +X, stands on z = 0
 and is about 1.5 units tall; the game scales it. All shapes are original. The player's robot
 (robot.py) is white and orange; the enemies are gray steel with one color each, matching
-the color of their skill.
+the color of their attack.
 """
 import math
 import os
